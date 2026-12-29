@@ -28,6 +28,8 @@ export const ProposalCard = ({ id, summary, expiresAt }: Props) => {
     qc.invalidateQueries({ queryKey: ['tasks'] });
     qc.invalidateQueries({ queryKey: ['task-summary'] });
     qc.invalidateQueries({ queryKey: ['lead-tasks'] });
+    qc.invalidateQueries({ queryKey: ['lead-score'] });
+    qc.invalidateQueries({ queryKey: ['analytics'] });
     qc.invalidateQueries({ queryKey: ['lead-activity'] });
   };
 

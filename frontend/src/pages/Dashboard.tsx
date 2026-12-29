@@ -4,6 +4,7 @@ import { Trophy, Layers, Percent, AlarmClock, AlertTriangle } from 'lucide-react
 import type { ElementType } from 'react';
 import { analyticsApi } from '../api/analytics';
 import { tasksApi } from '../api/tasks';
+import { TopOpportunities } from '../components/scoring/TopOpportunities';
 import { useAuthStore } from '../store/authStore';
 import { StatCardSkeleton } from '../components/ui/Skeleton';
 import { STAGE_STYLES, localDayBounds } from '../lib/stageStyle';
@@ -100,6 +101,7 @@ export const DashboardPage = () => {
 
       {o && o.total > 0 && (
         <>
+          <TopOpportunities />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
             <Section title="Pipeline funnel">
               <ul className="space-y-3">

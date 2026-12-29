@@ -20,6 +20,7 @@ import { validateStageQuery } from '../middleware/validateStageQuery';
 import { validateObjectIdParam } from '../middleware/validateObjectId';
 import { leadListQuerySchema } from '../schemas/leadQuery';
 import { listLeadTasks, createTask } from '../controllers/task.controller';
+import { leadScore } from '../controllers/score.controller';
 import { RateLimiters } from '../middleware/rateLimiter';
 
 export const createLeadRouter = ({ bulkImportLimiter }: Pick<RateLimiters, 'bulkImportLimiter'>): Router => {
@@ -40,6 +41,7 @@ export const createLeadRouter = ({ bulkImportLimiter }: Pick<RateLimiters, 'bulk
   router.get('/', listQuery, getLeads);
   router.get('/:id', getLead);
   router.get('/:id/activity', getLeadActivity);
+  router.get('/:id/score', leadScore);
   router.get('/:id/tasks', listLeadTasks);
   router.post('/:id/tasks', createTask);
   router.post('/', createLeadValidator, validate, createLead);

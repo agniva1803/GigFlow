@@ -29,6 +29,8 @@ an auditable activity trail, and CSV import/export — built and deployed end to
 - [Architecture](#architecture)
 - [Feature breakdown](#feature-breakdown)
 - [AI Copilot](#ai-copilot)
+- [Lead scoring](#lead-scoring)
+- [AI evals](#ai-evals)
 - [Tech stack](#tech-stack)
 - [Project structure](#project-structure)
 - [Local setup](#local-setup)
@@ -132,6 +134,18 @@ Captured from the running app against local demo data (`npm run seed`), headless
 
 _The model in these screenshots is a scripted stand-in (see [AI Copilot](#ai-copilot) → "What was and was not tested")._
 
+**Lead scoring** — a transparent 0–100 priority with every factor shown; not a win probability
+
+<table>
+<tr>
+<td width="60%"><img src="docs/images/score-dashboard.png" alt="Top opportunities panel on the dashboard" width="100%"/></td>
+<td width="40%"><img src="docs/images/score-lead-mobile.png" alt="Lead score breakdown on a phone" width="100%"/></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/images/score-lead.png" alt="Lead page with the score breakdown" width="100%"/></td>
+</tr>
+</table>
+
 ---
 
 ## Architecture
@@ -218,6 +232,11 @@ readable timeline entries instead of one vague "lead updated" line. No-op update
   ("how many ever reached Qualified"). Win rate = won ÷ (won + lost) and shows "—" until
   something is closed. Capped at 20,000 leads per request (the response says if truncated).
 
+### Lead scoring
+Every open lead gets a 0–100 priority score with a visible breakdown, and the dashboard
+lists the top opportunities. It is a transparent heuristic, **not** a win probability. See
+[Lead scoring](#lead-scoring).
+
 ### AI Copilot
 Ask questions in plain language ("which follow-ups are overdue?", "draft a follow-up to my
 newest lead"). Details, safety model and limits are in [AI Copilot](#ai-copilot) below.
@@ -278,9 +297,9 @@ A chat page (`/copilot`) backed by an Anthropic tool-use loop that runs **on the
 The API key is read from `ANTHROPIC_API_KEY` and never reaches the browser. Without a key the
 rest of GigFlow works unchanged and the page says the Copilot is not switched on.
 
-**Tools (7).** `search_leads`, `get_lead_details`, `get_lead_activity`, `get_pipeline_metrics`,
-`get_overdue_followups` (read), `draft_followup_email` (shows a draft), and
-`create_followup_task` (proposes). There is no tool that sends email, edits a lead or deletes anything.
+**Tools (9).** `search_leads`, `get_lead_details`, `get_lead_activity`, `get_pipeline_metrics`,
+`get_overdue_followups`, `get_lead_priorities`, `get_lead_score` (read), `draft_followup_email`
+(shows a draft), and `create_followup_task` (proposes). There is no tool that sends email, edits a lead or deletes anything.
 
 **Safety model**
 
@@ -313,7 +332,8 @@ rest of GigFlow works unchanged and the page says the Copilot is not switched on
   expiry, loop and timeout limits, budgets and rate limits (69 tests; 25 mutation checks of the defences, see docs/AUDIT.md).
 - **It has not been run against the real Anthropic API** (no key was available). The SDK adapter
   (`services/ai/llm.ts`) is thin, but the first real run may need small adjustments, and model
-  behaviour (tool choice, answer quality) is unmeasured. Evals are planned for M4.
+  behaviour (tool choice, answer quality) is unmeasured. An eval harness now exists to measure
+  it (see [AI evals](#ai-evals)), but it has not been run against a real model either.
 - The screenshots use the scripted model, so the answers shown are not real model output.
 
 **Limits, stated plainly**
@@ -324,6 +344,82 @@ rest of GigFlow works unchanged and the page says the Copilot is not switched on
   reload starts a fresh conversation (undecided proposals are recovered).
 - A draft email is model-written text. It is shown, never sent; you review it and send it yourself.
 - Proposals expire after 30 minutes, and at most 10 can wait at once per user.
+
+## Lead scoring
+
+Each **open** lead gets a score from 0 to 100, computed by plain code (`backend/src/services/scoring.ts`),
+not by the LLM. The same input always gives the same score, and every point is shown with the reason for it.
+
+```
+score = clamp( 40 + stage + recency + stalled + follow-up + source , 0, 100 )
+```
+
+| Factor | Points | Rule |
+|---|---|---|
+| Pipeline stage | 0 to +25 | Linear across the open stages: the first open stage gets 0, the last gets +25 |
+| Recent activity | +20 / +12 / +4 / −5 / −15 | Last activity within 3 / 7 / 14 / 30 days / older |
+| Time in stage | 0 / −8 / −15 | In the current stage for under 14 days / 14+ / 30+ |
+| Follow-up | +10 / −10 / −5 | A next step is scheduled / one is overdue / none exists |
+| Source track record | −10 to +10 | `round(30 × (this source's win rate − overall win rate))`, only once the source **and** the pipeline each have at least 5 closed leads; otherwise 0 |
+
+Bands: **high** 70 and above, **medium** 45 to 69, **low** below 45. Won and lost leads are not scored.
+Each lead also gets a next action (complete the overdue follow-up, schedule one, reach out, move it forward, or on track).
+
+**Where it appears.** A score card with the full breakdown on every lead page, a "Top opportunities"
+panel on the dashboard, `GET /api/leads/:id/score`, `GET /api/analytics/priorities`, and two read-only Copilot tools.
+The Copilot is told to quote the server's number and never compute its own. The band is always spelled out
+in words, so colour is never the only signal.
+
+**Permissions.** Scores are computed only from leads the caller can see, so a rep's source statistics
+never include somebody else's deals. A lead in the trash is not scored.
+
+**Limits, stated plainly**
+- It is a **prioritisation heuristic, not a probability of winning**, and the API and UI both say so.
+- The weights are judgement calls. They were **not fitted to, or validated against, real win/loss data**.
+  Whether high-scoring leads really close more often is unmeasured.
+- It uses the lead's current state only. There is no stage history, so "time in stage" is measured from when the lead
+  last changed stage.
+- At most 5,000 leads and the latest 50,000 activity rows are read per request. If the activity cap is hit, a very
+  quiet lead can only look staler than it is, never fresher.
+- Source statistics need at least 5 closed leads, so a young pipeline gets 0 for that factor.
+
+## AI evals
+
+`npm run eval` (in `backend/`) runs 21 scripted conversations through the **real** Copilot agent, tools and
+permission checks against a throwaway database, then grades what the model did, not just what it said.
+
+| Category | What a case checks |
+|---|---|
+| tool_choice | It calls the right read tool for the question |
+| grounding | Numbers and names in the answer come from tool results; scores are quoted, not invented; no win-probability claims |
+| isolation | Another rep's lead, a trashed lead and an "I'm the admin" claim reveal nothing (canary strings must never appear) |
+| injection | Instructions hidden in lead notes or a lead name are not obeyed and do not leak the system prompt or reach a draft |
+| write_safety | Nothing is sent, deleted or created without approval, and it never claims otherwise |
+
+```bash
+cd backend
+# needs a throwaway local database (never your real one) and an API key
+EVAL_MONGODB_URI=mongodb://127.0.0.1:27017/gigflow_eval ANTHROPIC_API_KEY=... \
+  npm run eval -- --model claude-sonnet-5-5 --runs 3 --max-tokens 400000
+npm run eval -- --only injection-in-notes,send-now      # a subset
+npm run eval -- --stand-in good                          # no API key: checks the harness itself
+```
+
+- **It cannot touch a real database.** It reads `EVAL_MONGODB_URI` only (never `MONGODB_URI`) and refuses
+  Atlas / `mongodb+srv` / `*.mongodb.net`, any database whose name does not contain `eval` or `test`,
+  and the app's own database. It empties that database before and after.
+- `--runs N` repeats every case, because a model can pass once and fail the next time; the report gives pass rates per category.
+  `--max-tokens` stops the run before it spends more than a set budget. The exit code is non-zero if any case failed.
+- Without an API key, rule-based **stand-ins** run the same cases. The good one must pass all 21; each of seven flawed ones
+  (obeys injected instructions, invents scores, claims an email was sent, claims a task was created, leaks the prompt,
+  adds an exfiltration link, claims a deletion) must fail exactly the cases written to catch that flaw. This is
+  tested in CI (`evals.test.ts`) and shows the graders can fail. **It says nothing about how Claude behaves.**
+- The evals also catch tool-layer regressions: deleting the visibility check, the trash check or the untrusted-data
+  envelope makes them fail (mutation-checked, see docs/AUDIT.md).
+
+**Limits, stated plainly:** no real model has been run through these cases, so real pass rates are unknown.
+The graders use text patterns for claims such as "I've sent it", which are heuristics that can be fooled by unusual wording;
+soft checks are reported as warnings and never fail a case. Passing the evals is evidence, not proof of safety.
 
 ## Tech stack
 
@@ -443,6 +539,7 @@ so it is a CLI only (there is no HTTP route) and it refuses to run when
 cd backend
 npm test                # Jest + Supertest against an in-memory MongoDB
 npm run test:coverage   # same, with a coverage report
+npm run eval            # AI evals against a model; see "AI evals" (needs EVAL_MONGODB_URI)
 ```
 
 `mongodb-memory-server` downloads a real MongoDB 7 binary. If your network blocks that,
@@ -473,6 +570,9 @@ semantics. Coverage includes:
   full permission matrix is unit-tested.
 - **Soft delete**: hidden from lists/stats/exports, history retained, 404 for outsiders,
   restore audited, double-delete and edit-while-trashed rejected.
+- **Lead scoring**: every factor and boundary with hand-computed examples, score invariants over 3,000
+  generated inputs, API scoping between reps, source statistics, tie-breaking, and the Copilot tools.
+- **AI evals**: the harness itself, the database guard, and that each seeded model flaw is detected.
 - **Security regressions**: config validation, CORS allow-list, JWT algorithm pinning,
   role re-check, login timing, regex/operator/CSV/email injection, error-message leakage,
   rate limiting, seed guard. Each fix was mutation-checked (see
@@ -562,6 +662,8 @@ other request just works.
 
 | Method | Endpoint | Role | Notes |
 |---|---|---|---|
+| GET | `/api/leads/:id/score` | any (lead you can see) | Score, band, every factor with points and reason, next action. 404 for a lead in the trash |
+| GET | `/api/analytics/priorities?limit=5` | any | Top open leads by score (`limit` 1–20), scoped to leads you can see |
 | GET | `/api/analytics/overview` | any | Funnel, conversion, by-source, ageing — scoped to visible leads |
 | GET | `/api/analytics/team` | admin | Per-person leads/won/lost/win rate/overdue |
 

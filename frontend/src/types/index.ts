@@ -246,3 +246,37 @@ export interface AiHistoryTurn {
   role: 'user' | 'assistant';
   content: string;
 }
+
+// ── Lead scoring ────────────────────────────────────────────
+export type ScoreBand = 'high' | 'medium' | 'low';
+export interface ScoreFactor {
+  key: 'stage' | 'recency' | 'stalled' | 'follow_up' | 'source';
+  label: string;
+  points: number;
+  reason: string;
+}
+export interface ScoreResult {
+  version: string;
+  applicable: boolean;
+  score: number | null;
+  rawScore: number | null;
+  band: ScoreBand | null;
+  base: number;
+  factors: ScoreFactor[];
+  nextAction: { code: string; text: string } | null;
+  disclaimer: string;
+}
+export interface ScoredLead {
+  id: string;
+  name: string;
+  stage: string;
+  source: string;
+  daysInStage: number;
+  result: ScoreResult;
+}
+export interface PrioritiesResponse {
+  leads: ScoredLead[];
+  scoredCount: number;
+  truncated: boolean;
+  generatedAt: string;
+}

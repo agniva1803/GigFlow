@@ -12,6 +12,7 @@ export const useTaskActions = (leadId?: string) => {
     queryClient.invalidateQueries({ queryKey: ['tasks'] });
     queryClient.invalidateQueries({ queryKey: ['task-summary'] });
     queryClient.invalidateQueries({ queryKey: ['analytics'] });
+    queryClient.invalidateQueries({ queryKey: ['lead-score'] });
     if (leadId) {
       queryClient.invalidateQueries({ queryKey: ['lead-tasks', leadId] });
       queryClient.invalidateQueries({ queryKey: ['lead-activity', leadId] });

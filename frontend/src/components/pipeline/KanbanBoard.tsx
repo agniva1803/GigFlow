@@ -172,6 +172,8 @@ export const KanbanBoard = ({ leads, stages, isLoading }: KanbanBoardProps) => {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['leads'] });
+      queryClient.invalidateQueries({ queryKey: ['lead-score'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
       queryClient.invalidateQueries({ queryKey: ['lead-stats'] });
       queryClient.invalidateQueries({ queryKey: ['analytics'] });
     },

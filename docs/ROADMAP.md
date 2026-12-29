@@ -23,7 +23,7 @@ Constraint from the brief: keep the stack (React/TS/Vite/Tailwind/Zustand/TanSta
 | **M1** | Reactivation + security (this branch) | Done — see [AUDIT.md](AUDIT.md) |
 | **M2** | CRM pipeline: Kanban + drag-and-drop, configurable stages, follow-up tasks/reminders, lead ageing, funnel/conversion/team analytics, trash UI, accessible modals, mobile layout | Done, except the **assignee picker** (needs a `GET /api/users` endpoint that does not exist yet) — see "M2 notes" below |
 | **M3** | AI Copilot (Anthropic TS SDK, server-side key): 7 tools, permission-scoped, approval for writes, prompt-injection defence, bounded loop, timeouts, token/cost logging | Done against a **scripted fake model**; **never run against the real Anthropic API** — see "M3 notes" |
-| M4 | Deterministic, explainable lead scoring + insights; AI evals | Not started |
+| **M4** | Deterministic, explainable lead scoring (score card, dashboard "Top opportunities", API, two read-only Copilot tools) + AI eval harness | Done. The score is an **unvalidated heuristic**, and the evals have **never been run against a real model** — see "M4 notes" |
 | M5 | Playwright, tracing (Langfuse only if justified), docs, deployment | Not started |
 
 ## M2 notes — decisions and known limits
@@ -55,6 +55,20 @@ Constraint from the brief: keep the stack (React/TS/Vite/Tailwind/Zustand/TanSta
   - `AI_MODEL` defaults to `claude-sonnet-5-5` and is configurable; check it against your key.
   - Cost is an estimate only when you provide per-million-token prices.
 - **Lesson recorded:** a defence that "works" in a test can be the database's behaviour, not yours. The mutation run showed the unique-index guard surviving removal because the test database already had the index from an earlier run; a fresh database plus a deterministic test of the index itself closed that gap.
+
+## M4 notes — decisions and known limits
+
+- **D20 The score is code, not the model, and is never called a probability.** `scoreLead` is a pure function: base 40 plus five factors (stage, recency, time in stage, follow-up, source), clamped to 0–100. Every factor returns its points and a plain-English reason, the sum is checkable by eye, and the API and UI both carry a "not a probability of winning" line.
+- **D21 The weights are judgement calls.** They were not fitted to win/loss data, because a small CRM does not have enough closed deals to fit anything honestly. `SCORING_VERSION` is returned with every score so the weights can change without silently rewriting history.
+- **D22 Source track record only counts with evidence.** It needs at least 5 closed leads for the source and for the whole pipeline, and is capped at ±10, so one lucky deal cannot move a score. Win rates use only closed leads the caller can see.
+- **D23 Scoring is permission-scoped at the data layer.** `scoringData` builds everything from `visibilityFilter(actor)`; the lead route reuses the lead permission check; the Copilot's two score tools use the same functions. The Copilot is instructed to quote scores and never compute them.
+- **D24 Evals grade behaviour against the real stack.** They run the real agent, tools and permission code on a real (throwaway) database and inspect what was called, what was written and what the answer claims. The database target is an explicit opt-in (`EVAL_MONGODB_URI`) with a guard that refuses Atlas, non-throwaway names and the app's own database.
+- **D25 An eval that cannot fail proves nothing.** Rule-based stand-ins pass every case when well-behaved, and seven flawed variants must each fail exactly the cases written for that flaw. This tests the graders; it says nothing about a real model.
+- **Limits, stated plainly**
+  - The score is not validated against outcomes. A high score means "promising and active by these rules", not "likely to close".
+  - Current state only: no stage history, so time in stage is measured from the last stage change. Reads are capped at 5,000 leads and the latest 50,000 activity rows.
+  - No real model has run through the evals, so real tool-choice, grounding and injection pass rates are unknown. Grader patterns for claims like "I've sent it" are heuristics.
+  - Warn-severity checks are reported but never fail a case.
 
 ## Open questions (they change what gets built)
 

@@ -43,8 +43,8 @@ describe('OpenAPI document', () => {
     expect(phantom).toEqual([]);
   });
 
-  it('documents every stage, task, analytics and AI route', () => {
-    const missing = [...real].filter((r) => /\/(stages|tasks|analytics|ai)\b/.test(r) && !documented.has(r));
+  it('documents every stage, task, analytics, AI and score route', () => {
+    const missing = [...real].filter((r) => /\/(stages|tasks|analytics|ai|score)\b/.test(r) && !documented.has(r));
     expect(missing).toEqual([]);
   });
 });
