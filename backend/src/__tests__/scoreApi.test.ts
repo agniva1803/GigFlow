@@ -52,6 +52,17 @@ describe('GET /api/leads/:id/score', () => {
     expect((await score(u, id)).body.data.result.factors.find((f: { key: string }) => f.key === 'follow_up').points).toBe(-5);
   });
 
+  it('recency uses the NEWEST activity, not the oldest', async () => {
+    const u = await makeUser('sales');
+    const id = idOf(await postLead(u));
+    await backdateActivity(id, 20); // everything so far is 20 days old
+    expect((await score(u, id)).body.data.result.factors.find((x: { key: string }) => x.key === 'recency').points).toBe(-5);
+    await addTask(u, id, { dueAt: iso(48) }); // a fresh audit entry, written today
+    expect(await Activity.countDocuments({ lead: id })).toBeGreaterThan(1);
+    const f = (await score(u, id)).body.data.result.factors;
+    expect(f.find((x: { key: string }) => x.key === 'recency').points).toBe(20);
+  });
+
   it('uses real activity age and time in stage', async () => {
     const u = await makeUser('sales');
     const id = idOf(await postLead(u));
