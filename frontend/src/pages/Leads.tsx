@@ -13,10 +13,11 @@ import { Button } from '../components/ui/Button';
 import { useDebounce } from '../hooks/useDebounce';
 import { useStages } from '../hooks/useStages';
 import { KanbanBoard } from '../components/pipeline/KanbanBoard';
+import { useBoardLeads, COLUMN_MAX } from '../hooks/useBoardLeads';
+import { ErrorState } from '../components/ui/ErrorState';
 
 type View = 'board' | 'table';
 const VIEW_KEY = 'gigflow:leads-view';
-const BOARD_LIMIT = 100; // the API's page-size ceiling
 
 const readView = (): View => {
   try {
@@ -55,20 +56,21 @@ export const LeadsPage = () => {
 
   const debouncedSearch = useDebounce(searchInput, 400);
 
-  // The board shows everything that matches in one page (no per-column paging); the table pages normally.
-  const queryFilters = {
-    ...filters,
-    search: debouncedSearch || undefined,
-    ...(view === 'board' ? { page: 1, limit: BOARD_LIMIT } : {}),
-  };
+  const queryFilters = { ...filters, search: debouncedSearch || undefined };
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['leads', queryFilters],
+  // Table view: one page at a time. Board view: each stage loads its own cards and its own true total.
+  const tableQuery = useQuery({
+    queryKey: ['leads', 'table', queryFilters],
     queryFn: () => leadsApi.getLeads(queryFilters),
+    enabled: view === 'table',
   });
+  const board = useBoardLeads(stages, { status: filters.status, source: filters.source, search: debouncedSearch || undefined, sort: filters.sort }, view === 'board');
 
-  const leads = data?.data ?? [];
-  const pagination = data?.pagination;
+  const leads = tableQuery.data?.data ?? [];
+  const pagination = tableQuery.data?.pagination;
+  const boardTotal = Object.values(board.totals).reduce((a, b) => a + b, 0);
+  const loadFailed = view === 'board' ? board.isError : tableQuery.isError;
+  const retry = () => (view === 'board' ? board.refetch() : tableQuery.refetch());
 
   const handleFiltersChange = (partial: Partial<LeadFilters>) => {
     setFilters((prev) => ({ ...prev, ...partial }));
@@ -95,7 +97,11 @@ export const LeadsPage = () => {
             Leads
           </h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--text-muted)' }}>
-            {pagination
+            {loadFailed
+              ? 'Manage your leads pipeline'
+              : view === 'board' && !board.isLoading
+              ? `${boardTotal} lead${boardTotal !== 1 ? 's' : ''} ${filters.status || filters.source || debouncedSearch ? 'match' : 'total'}`
+              : pagination
               ? `${pagination.total} lead${pagination.total !== 1 ? 's' : ''} total`
               : 'Manage your leads pipeline'}
           </p>
@@ -172,19 +178,28 @@ export const LeadsPage = () => {
         </div>
       )}
 
-      {view === 'board' ? (
-        <>
-          {pagination && pagination.total > BOARD_LIMIT && (
-            <p className="text-xs rounded-xl px-3 py-2 bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300" role="status">
-              Showing the latest {BOARD_LIMIT} of {pagination.total} matching leads. Narrow the filters, or use the table view to page through all of them.
-            </p>
-          )}
-          <KanbanBoard leads={leads} stages={stages} isLoading={isLoading} />
-        </>
+      {loadFailed ? (
+        <ErrorState
+          title="Couldn't load your leads"
+          message="Nothing was changed. Check your connection and try again. On free hosting the server can take up to a minute to wake up."
+          onRetry={() => void retry()}
+        />
+      ) : view === 'board' ? (
+        <KanbanBoard
+          leads={board.leads}
+          stages={stages}
+          isLoading={board.isLoading}
+          totals={board.totals}
+          ownLoaded={board.ownLoaded}
+          columnMax={COLUMN_MAX}
+          limitOf={board.limitOf}
+          onShowMore={board.showMore}
+          isFetching={board.isFetching}
+        />
       ) : (
         <LeadTable
           leads={leads}
-          isLoading={isLoading}
+          isLoading={tableQuery.isLoading}
           pagination={pagination}
           onPageChange={(page) => handleFiltersChange({ page })}
         />

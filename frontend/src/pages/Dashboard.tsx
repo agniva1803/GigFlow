@@ -10,10 +10,11 @@ import { StatCardSkeleton } from '../components/ui/Skeleton';
 import { STAGE_STYLES, localDayBounds } from '../lib/stageStyle';
 import { TeamTable } from '../components/analytics/TeamTable';
 import { StatusBadge } from '../components/ui/Badge';
+import { ErrorState } from '../components/ui/ErrorState';
 
 const pct = (v: number | null) => (v === null ? '—' : `${v}%`);
 
-const Kpi = ({ label, value, hint, icon: Icon, tone }: { label: string; value: string | number; hint?: string; icon: ElementType; tone: string }) => (
+const Kpi = ({ label, value, hint, icon: Icon, tone, scope }: { label: string; value: string | number; hint?: string; icon: ElementType; tone: string; scope?: Scope }) => (
   <div className="card p-4 sm:p-5">
     <div className={`w-9 h-9 rounded-xl flex items-center justify-center mb-3 ${tone}`}>
       <Icon className="w-4.5 h-4.5" />
@@ -21,12 +22,28 @@ const Kpi = ({ label, value, hint, icon: Icon, tone }: { label: string; value: s
     <p className="text-2xl font-display font-bold" style={{ color: 'var(--text-primary)' }}>{value}</p>
     <p className="text-xs font-medium mt-0.5" style={{ color: 'var(--text-muted)' }}>{label}</p>
     {hint && <p className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>{hint}</p>}
+    {scope && <div className="mt-2"><ScopeTag scope={scope} /></div>}
   </div>
 );
 
-const Section = ({ title, children, className = '' }: { title: string; children: React.ReactNode; className?: string }) => (
+/** Whether a number describes the pipeline as it is right now, or results over every closed lead regardless of date. */
+export type Scope = 'now' | 'all-time';
+const ScopeTag = ({ scope }: { scope: Scope }) => (
+  <span
+    data-testid={`scope-${scope}`}
+    className={`text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-md ${scope === 'now' ? 'bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}
+    title={scope === 'now' ? 'Describes the pipeline as it is right now' : 'Counts every won and lost lead ever recorded; there is no date filter'}
+  >
+    {scope === 'now' ? 'Right now' : 'All time'}
+  </span>
+);
+
+const Section = ({ title, scope, children, className = '' }: { title: string; scope?: Scope; children: React.ReactNode; className?: string }) => (
   <section className={`card p-5 ${className}`}>
-    <h2 className="text-sm font-semibold uppercase tracking-wider mb-4" style={{ color: 'var(--text-muted)' }}>{title}</h2>
+    <div className="flex items-center justify-between gap-2 mb-4">
+      <h2 className="text-sm font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>{title}</h2>
+      {scope && <ScopeTag scope={scope} />}
+    </div>
     {children}
   </section>
 );
@@ -34,7 +51,7 @@ const Section = ({ title, children, className = '' }: { title: string; children:
 export const DashboardPage = () => {
   const { user } = useAuthStore();
 
-  const { data: overviewRes, isLoading, isError } = useQuery({
+  const { data: overviewRes, isLoading, isError, refetch } = useQuery({
     queryKey: ['analytics', 'overview'],
     queryFn: analyticsApi.overview,
     refetchInterval: 60000,
@@ -60,10 +77,17 @@ export const DashboardPage = () => {
         </p>
       </div>
 
-      {isError && (
-        <div className="card p-6 text-sm" role="alert" style={{ color: 'var(--text-secondary)' }}>
-          Could not load analytics. Check your connection and try again.
-        </div>
+      {isError && !o && (
+        <ErrorState
+          title="Couldn't load the dashboard"
+          message="The numbers aren't shown because they could not be fetched, not because they are zero. Check your connection and try again."
+          onRetry={() => void refetch()}
+        />
+      )}
+      {isError && o && (
+        <p className="text-xs rounded-xl px-3 py-2 bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300" role="alert">
+          Couldn't refresh the numbers; showing the last ones loaded. <button className="underline" onClick={() => void refetch()}>Try again</button>
+        </p>
       )}
 
       {overdue > 0 && (
@@ -75,17 +99,18 @@ export const DashboardPage = () => {
       )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {isLoading || !o ? (
+        {isError && !o ? null : isLoading || !o ? (
           Array.from({ length: 4 }).map((_, i) => <StatCardSkeleton key={i} />)
         ) : (
           <>
-            <Kpi label="Total leads" value={o.total} icon={Layers} tone="bg-brand-100 text-brand-600 dark:bg-brand-900/30 dark:text-brand-400" />
-            <Kpi label="In progress" value={o.conversion.open} hint="Open stages" icon={Layers} tone="bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400" />
-            <Kpi label="Won" value={o.conversion.won} icon={Trophy} tone="bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400" />
+            <Kpi label="Total leads" value={o.total} hint="Excludes the trash" scope="now" icon={Layers} tone="bg-brand-100 text-brand-600 dark:bg-brand-900/30 dark:text-brand-400" />
+            <Kpi label="In progress" value={o.conversion.open} hint="In open stages" scope="now" icon={Layers} tone="bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400" />
+            <Kpi label="Won" value={o.conversion.won} hint="Every lead ever won" scope="all-time" icon={Trophy} tone="bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400" />
             <Kpi
               label="Win rate"
               value={pct(o.conversion.winRate)}
               hint={o.conversion.winRate === null ? 'No closed leads yet' : `${o.conversion.won} won of ${o.conversion.won + o.conversion.lost} closed`}
+              scope="all-time"
               icon={Percent}
               tone="bg-purple-100 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400"
             />
@@ -103,7 +128,7 @@ export const DashboardPage = () => {
         <>
           <TopOpportunities />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-            <Section title="Pipeline funnel">
+            <Section title="Pipeline funnel" scope="now">
               <ul className="space-y-3">
                 {o.funnel.map((f) => (
                   <li key={f.key}>
@@ -125,7 +150,7 @@ export const DashboardPage = () => {
               </p>
             </Section>
 
-            <Section title="Lead ageing (open leads)">
+            <Section title="Lead ageing (open leads)" scope="now">
               <ul className="space-y-3">
                 {o.ageing.buckets.map((b, i) => (
                   <li key={b.label}>
@@ -158,7 +183,7 @@ export const DashboardPage = () => {
             </Section>
           </div>
 
-          <Section title="Performance by source">
+          <Section title="Performance by source" scope="all-time">
             <div className="overflow-x-auto -mx-1">
               <table className="w-full text-sm min-w-[420px]">
                 <thead>
@@ -184,7 +209,7 @@ export const DashboardPage = () => {
               </table>
             </div>
             <p className="text-[11px] mt-3" style={{ color: 'var(--text-muted)' }}>
-              Win rate = won ÷ (won + lost). It shows “—” until a source has at least one closed lead.
+              Win rate = won ÷ (won + lost), over every closed lead of that source regardless of when it closed. It is a record of past results, not a forecast, and it shows “—” until a source has at least one closed lead. “Leads” counts the source's current leads.
             </p>
           </Section>
 
