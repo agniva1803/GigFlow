@@ -1,40 +1,57 @@
-import express from 'express';
+import express, { Express } from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
 import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
-import authRoutes from './routes/auth.routes';
-import leadRoutes from './routes/lead.routes';
-import seedRoutes from './routes/seed.routes';
+import { createAuthRouter } from './routes/auth.routes';
+import { createLeadRouter } from './routes/lead.routes';
 import { notFound, errorHandler } from './middleware/errorHandler';
-import { apiLimiter } from './middleware/rateLimiter';
+import { createRateLimiters } from './middleware/rateLimiter';
 import { swaggerSpec } from './config/swagger';
+import { AppConfig, getConfig } from './config/env';
 
-const app = express();
+/**
+ * App factory. Takes validated config instead of reading process.env, and has
+ * no import-time side effects — so a bad config produces a readable error in
+ * server.ts, and tests can build isolated apps.
+ */
+export const createApp = (cfg: AppConfig = getConfig()): Express => {
+  const app = express();
+  const limiters = createRateLimiters(cfg.rateLimit);
 
-app.use(helmet());
-app.use(cors({ origin: '*', credentials: true, methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'], allowedHeaders: ['Content-Type', 'Authorization', 'x-seed-secret'] }));
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true }));
+  app.set('trust proxy', cfg.trustProxy);
+  app.disable('x-powered-by');
 
-if (process.env.NODE_ENV !== 'test') {
-  app.use(morgan('dev'));
-}
+  app.use(helmet());
+  app.use(
+    cors({
+      // Exact-match allow-list. Requests with no Origin (curl, server-to-server,
+      // health checks) pass; a browser from any other origin gets no CORS headers.
+      origin: (origin, callback) => callback(null, !origin || cfg.corsOrigins.includes(origin)),
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+    })
+  );
+  app.use(express.json({ limit: '1mb' }));
 
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
-});
+  if (cfg.nodeEnv !== 'test') {
+    app.use(morgan(cfg.isProduction ? 'combined' : 'dev'));
+  }
 
-// Interactive API documentation — see backend/src/config/swagger.ts for the spec
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
-app.get('/api-docs.json', (_req, res) => res.json(swaggerSpec));
+  app.get('/health', (_req, res) => {
+    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  });
 
-app.use('/api', apiLimiter);
-app.use('/api/auth', authRoutes);
-app.use('/api/leads', leadRoutes);
-app.use('/api/seed', seedRoutes);
+  // Interactive API documentation — see backend/src/config/swagger.ts
+  app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+  app.get('/api-docs.json', (_req, res) => res.json(swaggerSpec));
 
-app.use(notFound);
-app.use(errorHandler);
+  app.use('/api', limiters.apiLimiter);
+  app.use('/api/auth', createAuthRouter(limiters));
+  app.use('/api/leads', createLeadRouter(limiters));
 
-export default app;
+  app.use(notFound);
+  app.use(errorHandler);
+
+  return app;
+};

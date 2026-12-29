@@ -16,7 +16,7 @@ const activitySchema = new Schema<IActivity>(
     },
     action: {
       type: String,
-      enum: ['created', 'status_changed', 'assigned', 'updated', 'deleted', 'note_added'] as ActivityAction[],
+      enum: ['created', 'status_changed', 'assigned', 'updated', 'deleted', 'restored', 'note_added'] as ActivityAction[],
       required: true,
     },
     field: { type: String },

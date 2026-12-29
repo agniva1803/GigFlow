@@ -41,17 +41,24 @@ const leadSchema = new Schema<ILead>(
       ref: 'User',
       required: true,
     },
+    // Soft delete. The row (and its Activity history) is kept so the audit
+    // trail survives deletion and a lead can be restored.
+    deletedAt: { type: Date, default: null },
+    deletedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
   },
   {
     timestamps: true,
   }
 );
 
-// Indexes for faster queries
-leadSchema.index({ status: 1 });
-leadSchema.index({ source: 1 });
-leadSchema.index({ createdAt: -1 });
-leadSchema.index({ name: 'text', email: 'text' });
+// Indexes mirror the real access patterns (see policies/leadAccess.ts):
+// a sales rep lists "my created" or "assigned to me" leads, newest first,
+// always with deletedAt = null; admins list everything. Search uses an
+// escaped case-insensitive regex, which a text index cannot serve, so no
+// text index is kept (it only cost write throughput).
+leadSchema.index({ createdBy: 1, deletedAt: 1, createdAt: -1 });
+leadSchema.index({ assignedTo: 1, deletedAt: 1, createdAt: -1 });
+leadSchema.index({ deletedAt: 1, createdAt: -1 });
 
 const Lead = mongoose.model<ILead>('Lead', leadSchema);
 

@@ -23,8 +23,11 @@ export interface ILead extends Document {
   status: LeadStatus;
   source: LeadSource;
   notes?: string;
-  assignedTo?: Types.ObjectId;
+  assignedTo?: Types.ObjectId | null;
   createdBy: Types.ObjectId;
+  /** Soft delete marker: a lead with deletedAt set is in the trash, not removed. */
+  deletedAt?: Date | null;
+  deletedBy?: Types.ObjectId | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -76,6 +79,7 @@ export type ActivityAction =
   | 'assigned'
   | 'updated'
   | 'deleted'
+  | 'restored'
   | 'note_added';
 
 export interface IActivity extends Document {

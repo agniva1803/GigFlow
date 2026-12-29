@@ -27,6 +27,13 @@ export const createLeadValidator = [
     .optional()
     .trim()
     .isLength({ max: 500 }).withMessage('Notes cannot exceed 500 characters'),
+
+  // Existence and permission are checked in the controller; this only
+  // guarantees the shape. null/'' means "unassign".
+  body('assignedTo')
+    .optional({ values: 'null' })
+    .if((v: unknown) => v !== '')
+    .isMongoId().withMessage('assignedTo must be a valid user id'),
 ];
 
 export const updateLeadValidator = [
@@ -53,4 +60,11 @@ export const updateLeadValidator = [
     .optional()
     .trim()
     .isLength({ max: 500 }).withMessage('Notes cannot exceed 500 characters'),
+
+  // Existence and permission are checked in the controller; this only
+  // guarantees the shape. null/'' means "unassign".
+  body('assignedTo')
+    .optional({ values: 'null' })
+    .if((v: unknown) => v !== '')
+    .isMongoId().withMessage('assignedTo must be a valid user id'),
 ];
