@@ -6,14 +6,14 @@
 an auditable activity trail, and CSV import/export — built and deployed end to end.**
 
 [![CI](https://github.com/agniva1803/GigFlow/actions/workflows/ci.yml/badge.svg)](https://github.com/agniva1803/GigFlow/actions/workflows/ci.yml)
-[![React](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black)](https://reactjs.org)
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://reactjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.4-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://typescriptlang.org)
 [![Node.js](https://img.shields.io/badge/Node.js-20-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
 [![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?style=flat-square&logo=mongodb&logoColor=white)](https://mongodb.com)
 [![Jest](https://img.shields.io/badge/tested%20with-Jest-C21325?style=flat-square&logo=jest&logoColor=white)](https://jestjs.io)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](#license)
 
-[**Live demo**](https://gig-flow-mkbrj3ijl-agniva-mukherjees-projects-8ea5e944.vercel.app) ·
+[**Live demo**](https://gig-flow-nu-one.vercel.app) ·
 [API health check](https://gigflow-kn78.onrender.com/health) ·
 [API docs (Swagger)](https://gigflow-kn78.onrender.com/api-docs) ·
 [Postman collection](docs/GigFlow.postman_collection.json)
@@ -649,9 +649,10 @@ cd e2e && npm ci && npx playwright install chromium
 E2E_MONGODB_URI=mongodb://127.0.0.1:27017/gigflow_e2e npm test      # starts the API and the frontend itself
 ```
 
-- 25 tests: sign-up and sign-in, a clear message when the server cannot be reached, wrong-password handling, role-based screens, create / edit / move (menu and mouse drag) / delete / restore,
+- 67 tests (Chromium): sign-up and sign-in, a clear message when the server cannot be reached, wrong-password handling, role-based screens, create / edit / move (menu and mouse drag) / delete / restore,
   follow-ups and the overdue banner, score breakdown arithmetic, top opportunities, the Copilot (answers, drafts marked NOT SENT,
-  approve / reject), isolation between reps, and a 390 px phone layout (no sideways scroll, nothing cut off).
+  approve / reject), isolation between reps, assignment, the board with 121 leads, follow-up buckets, the sample-data button,
+  HttpOnly-cookie sessions, security headers and an accessibility check at five screen widths (no sideways scroll, nothing cut off).
 - **The API server drops its database at start.** It reads `E2E_MONGODB_URI` only and refuses Atlas, `NODE_ENV=production`, and any database whose name does not contain `e2e` or `test`.
 - Every test creates its own users and leads, so tests run in parallel and do not depend on each other.
 - Mutation-checked: 9 deliberate breakages (a login redirect, an access rule, unlinked labels, reversed ranking, a layout overflow, a no-op approve button, a task that does not persist, ...) were each caught.
