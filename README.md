@@ -255,7 +255,10 @@ newest lead"). Details, safety model and limits are in [AI Copilot](#ai-copilot)
   disappears from lists, search, stats and exports, but the lead and its audit trail
   stay in the database. `POST /api/leads/:id/restore` brings it back and is audited.
 - Only an admin or the lead's creator can delete or restore. To everyone else a trashed
-  lead is a 404 — its existence is not revealed. `GET /api/leads/trash` lists what you may
+  lead is a 404 — its existence is not revealed.
+- **A lead you cannot see is always a 404**, on every lead, follow-up and score route, with the same message as a
+  lead that does not exist. 403 is used only when you *can* see a lead but may not change it (for example an
+  assignee trying to delete it). `GET /api/leads/trash` lists what you may
   restore. In the UI, deleting shows an **Undo** toast.
 - A trashed lead cannot be edited until restored (409).
 
@@ -578,8 +581,27 @@ semantics. Coverage includes:
   rate limiting, seed guard. Each fix was mutation-checked (see
   [docs/AUDIT.md](docs/AUDIT.md)).
 
-CI (`.github/workflows/ci.yml`) runs this full suite, a TypeScript typecheck, ESLint,
-and a production build for both apps on every push and pull request to `main`.
+### Browser tests (Playwright)
+
+`e2e/` drives the **real production build of the frontend** and the **real API** in Chromium against a throwaway MongoDB.
+Only the AI model is replaced, by a rule-based stand-in, so it needs no API key and no network.
+
+```bash
+cd e2e && npm ci && npx playwright install chromium
+E2E_MONGODB_URI=mongodb://127.0.0.1:27017/gigflow_e2e npm test      # starts the API and the frontend itself
+```
+
+- 24 tests: sign-up and sign-in, wrong-password handling, role-based screens, create / edit / move (menu and mouse drag) / delete / restore,
+  follow-ups and the overdue banner, score breakdown arithmetic, top opportunities, the Copilot (answers, drafts marked NOT SENT,
+  approve / reject), isolation between reps, and a 390 px phone layout (no sideways scroll, nothing cut off).
+- **The API server drops its database at start.** It reads `E2E_MONGODB_URI` only and refuses Atlas, `NODE_ENV=production`, and any database whose name does not contain `e2e` or `test`.
+- Every test creates its own users and leads, so tests run in parallel and do not depend on each other.
+- Mutation-checked: 9 deliberate breakages (a login redirect, an access rule, unlinked labels, reversed ranking, a layout overflow, a no-op approve button, a task that does not persist, ...) were each caught.
+- On a failure Playwright keeps a screenshot and a trace (`npx playwright show-trace <trace.zip>`); in CI they are uploaded as an artifact.
+- **Not covered:** browsers other than Chromium, real touch dragging, screen readers, a real model.
+
+CI (`.github/workflows/ci.yml`) runs the backend suite, a TypeScript typecheck, ESLint (frontend),
+a production build for both apps, and the browser tests (against a MongoDB 7 service) on every push and pull request to `main`.
 
 ## Docker
 
@@ -748,6 +770,8 @@ The full audit, with a regression test named for every fix, is in
 | Frontend | [Vercel](https://vercel.com) | `frontend/` as root, `VITE_API_URL` pointed at the Render backend |
 | Backend | [Render](https://render.com) | `backend/` as root, build `npm install && npm run build`, start `node dist/server.js`. **Required env:** `MONGODB_URI`, `JWT_SECRET` (≥ 32 chars), `CLIENT_URL` (exact Vercel origin), `TRUST_PROXY=1` — the API will not start without valid values |
 | Database | [MongoDB Atlas](https://mongodb.com/cloud/atlas) | Free M0 tier, Mumbai region |
+
+Settings, a read-only post-deploy check (`scripts/smoke.sh`) and a troubleshooting table are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 `render.yaml` and `docker-compose.yml` are both included if you'd rather deploy via
 Render's infra-as-code or a single-VM Docker setup.

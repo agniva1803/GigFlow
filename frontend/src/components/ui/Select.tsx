@@ -1,4 +1,4 @@
-import { forwardRef } from 'react';
+import { forwardRef, useId } from 'react';
 import type { SelectHTMLAttributes } from 'react';
 
 interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
@@ -9,12 +9,18 @@ interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
 }
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(
-  ({ label, error, options, placeholder, className = '', ...props }, ref) => {
+  ({ label, error, options, placeholder, className = '', id, ...props }, ref) => {
+    const auto = useId();
+    const selectId = id ?? auto;
+    const errorId = `${selectId}-error`;
     return (
       <div className="w-full">
-        {label && <label className="label">{label}</label>}
+        {label && <label className="label" htmlFor={selectId}>{label}</label>}
         <select
           ref={ref}
+          id={selectId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
           className={`input appearance-none cursor-pointer ${error ? 'border-red-400' : ''} ${className}`}
           {...props}
         >
@@ -27,7 +33,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             </option>
           ))}
         </select>
-        {error && <p className="mt-1.5 text-xs text-red-500">{error}</p>}
+        {error && <p id={errorId} className="mt-1.5 text-xs text-red-500">{error}</p>}
       </div>
     );
   }

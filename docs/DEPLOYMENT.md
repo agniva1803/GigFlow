@@ -1,0 +1,70 @@
+# Deploying GigFlow
+
+Frontend on Vercel, API on Render, database on MongoDB Atlas. This page says what to set, how to check it, and what to do when it fails.
+Nothing here has been verified against your live deployment from the build environment; the checks below are how you verify it yourself.
+
+## 1. Settings that must be right
+
+### Render (API, `backend/`)
+
+| Variable | Value | If wrong |
+|---|---|---|
+| `NODE_ENV` | `production` | Set by `render.yaml` |
+| `MONGODB_URI` | Atlas connection string with the **rotated** password | The API exits at boot (by design) and Render restarts it in a loop |
+| `JWT_SECRET` | New random value of at least 32 characters (`openssl rand -hex 48`) | The API refuses to start. Rotating it signs everyone out |
+| `CLIENT_URL` | Exactly the Vercel origin, e.g. `https://gig-flow-nu-one.vercel.app`: no path, no trailing slash, never `*` | Browsers see CORS errors and the app shows "Network Error" |
+| `TRUST_PROXY` | `1` | Rate limits see Render's proxy as one client |
+| `ANTHROPIC_API_KEY` | Optional. Add it by hand in the dashboard, never in the repo | Without it the Copilot page says it is not switched on. Everything else works |
+
+Build `npm install && npm run build`, start `npm start`. `@types/*` packages are in `dependencies` on purpose: Render skips devDependencies and `tsc` needs them.
+
+### Vercel (frontend, `frontend/`)
+
+| Setting | Value |
+|---|---|
+| Root directory | `frontend` |
+| `VITE_API_URL` | `https://<your-render-service>.onrender.com/api` (set it **before** building: Vite bakes it into the bundle) |
+| SPA rewrite | `frontend/vercel.json` already rewrites deep links to `index.html` |
+
+### Atlas
+
+- Network access: Render's outbound IPs change, so Atlas needs `0.0.0.0/0` on the free tier. The password is then the only barrier, so use a long one.
+- Use a database user that can read and write only the GigFlow database, not an Atlas admin.
+- **Never run the E2E suite, the evals or the seed script against this database.** All three refuse an Atlas URI.
+
+## 2. Check a deployment
+
+```bash
+scripts/smoke.sh https://<api>.onrender.com https://<app>.vercel.app
+```
+
+It is read-only (it creates and changes nothing) and checks: `/health`; protected routes answer 401; a wrong login answers 401; no seed route exists;
+CORS allows your Vercel origin and no other; `nosniff` is set and `x-powered-by` is not; the API docs load; the web app and a deep link load.
+The first request can take about a minute while a free Render instance wakes up; the script waits for it.
+
+Passing means those facts are true. It does **not** prove that sign-in, creating a lead or the board work. After every deploy, do this once by hand:
+register, create a lead, drag it to another column, add a follow-up, open the lead page and read its score.
+
+## 3. When something fails
+
+| Symptom | Likely cause | Look at |
+|---|---|---|
+| API deploy fails during build with TypeScript errors about missing types | A `@types/*` package moved to devDependencies | `backend/package.json` |
+| API restarts in a loop | Bad `MONGODB_URI` (password, IP allow-list) or an unsafe config the API refuses | Render logs: the first line says which value was rejected |
+| "Network Error" in the browser | `CLIENT_URL` does not exactly equal the page's origin, or `VITE_API_URL` is wrong | Browser console and `smoke.sh` CORS lines |
+| Everyone gets 401 right after a deploy | `JWT_SECRET` changed | Sign in again |
+| 429 "too many requests" for a whole office | `TRUST_PROXY` not set, so everyone shares one IP | `TRUST_PROXY=1` |
+| Copilot says it is not switched on | No `ANTHROPIC_API_KEY` | Expected until you add one |
+| Copilot returns 429 | Per-user token budget or rate limit (default 200,000 tokens per 24 h) | `AI_DAILY_TOKEN_LIMIT`, `AI_RATE_LIMIT_MAX` |
+
+## 4. Observability: what exists and what was decided against
+
+- Each Copilot request writes one `AiUsage` row (tokens, steps, tools, duration, outcome) and one structured `[ai]` log line. **No message or lead text is stored or logged.**
+- Render shows the API logs; `/health` is the platform health check.
+- **No tracing service (Langfuse, OpenTelemetry) is installed.** See ROADMAP D26 for why, and what would change that decision.
+
+## 5. Before you show it to a client
+
+- Register is **open**: anyone who finds the URL can create a `sales` account. Decide whether that is acceptable for the audience.
+- The JWT is kept in `localStorage`, which a successful XSS could read. The mitigations in place are listed in AUDIT.md; an HttpOnly cookie behind a Vercel `/api` rewrite is the stronger design and is still an open question in the ROADMAP.
+- The Copilot has not been run against the real Anthropic API. Run the evals (`npm run eval`, see the README) with your key before relying on it.

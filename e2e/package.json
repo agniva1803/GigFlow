@@ -1,0 +1,16 @@
+{
+  "name": "gigflow-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser tests for GigFlow (Playwright). Runs the real frontend and API against a throwaway MongoDB.",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
+  }
+}

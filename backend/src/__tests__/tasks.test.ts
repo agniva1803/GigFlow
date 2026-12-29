@@ -44,11 +44,11 @@ describe('follow-up tasks: creating', () => {
     expect(await Task.countDocuments()).toBe(0);
   });
 
-  it('a stranger cannot add a task to someone else\'s lead (403) and nothing is created', async () => {
+  it('a stranger cannot add a task to someone else\'s lead (404) and nothing is created', async () => {
     const a = await makeUser('sales');
     const b = await makeUser('sales');
     const lead = await postLead(a);
-    expect((await addTask(b, lead.body.data._id)).status).toBe(403);
+    expect((await addTask(b, lead.body.data._id)).status).toBe(404);
     expect(await Task.countDocuments()).toBe(0);
   });
 
@@ -118,7 +118,7 @@ describe('follow-up tasks: per-lead list', () => {
     await addTask(admin, id, { title: 'T1' });
 
     expect((await request(app).get(`/api/leads/${id}/tasks`).set(auth(rep))).body.data).toHaveLength(1);
-    expect((await request(app).get(`/api/leads/${id}/tasks`).set(auth(stranger))).status).toBe(403);
+    expect((await request(app).get(`/api/leads/${id}/tasks`).set(auth(stranger))).status).toBe(404);
   });
 
   it('lists open tasks before completed ones', async () => {

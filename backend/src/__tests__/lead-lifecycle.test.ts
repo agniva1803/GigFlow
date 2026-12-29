@@ -133,9 +133,10 @@ describe('what an assignee can do', () => {
     const created = await postLead(admin, { assignedTo: rep.id });
     const id = created.body.data._id;
 
-    expect((await getLead(stranger, id)).status).toBe(403);
-    expect((await putLead(stranger, id, { status: 'Lost' })).status).toBe(403);
-    expect((await delLead(stranger, id)).status).toBe(403);
+    // 404, not 403: a lead you cannot see is indistinguishable from one that does not exist.
+    expect((await getLead(stranger, id)).status).toBe(404);
+    expect((await putLead(stranger, id, { status: 'Lost' })).status).toBe(404);
+    expect((await delLead(stranger, id)).status).toBe(404);
     expect((await getLeadsAs(stranger)).body.data).toHaveLength(0);
   });
 
@@ -294,11 +295,34 @@ describe('soft delete and restore', () => {
     expect((await restoreLead(admin, id)).status).toBe(200);
   });
 
-  it('a rep cannot delete a lead that someone else created (403)', async () => {
+  it('every lead route answers a stranger exactly as it answers a lead that does not exist', async () => {
+    const owner = await makeUser('sales');
+    const stranger = await makeUser('sales');
+    const id = (await postLead(owner)).body.data._id;
+    const missing = '64b7f0f0f0f0f0f0f0f0f0f0';
+    const routes: [string, (id: string) => request.Test][] = [
+      ['GET lead', (i) => request(app).get(`/api/leads/${i}`)],
+      ['PUT lead', (i) => request(app).put(`/api/leads/${i}`).send({ status: 'Lost' })],
+      ['DELETE lead', (i) => request(app).delete(`/api/leads/${i}`)],
+      ['restore lead', (i) => request(app).post(`/api/leads/${i}/restore`)],
+      ['activity', (i) => request(app).get(`/api/leads/${i}/activity`)],
+      ['score', (i) => request(app).get(`/api/leads/${i}/score`)],
+      ['list tasks', (i) => request(app).get(`/api/leads/${i}/tasks`)],
+      ['add task', (i) => request(app).post(`/api/leads/${i}/tasks`).send({ title: 'x', dueAt: new Date(Date.now() + 86400000).toISOString() })],
+    ];
+    for (const [name, call] of routes) {
+      const real = await call(id).set(auth(stranger));
+      const none = await call(missing).set(auth(stranger));
+      expect({ name, status: real.status, message: real.body.message }).toEqual({ name, status: 404, message: none.body.message });
+      expect(none.status).toBe(404);
+    }
+  });
+
+  it('a rep cannot delete a lead that someone else created (404: it is not theirs to see)', async () => {
     const a = await makeUser('sales');
     const b = await makeUser('sales');
     const created = await postLead(a);
-    expect((await delLead(b, created.body.data._id)).status).toBe(403);
+    expect((await delLead(b, created.body.data._id)).status).toBe(404);
     expect(await Lead.countDocuments({ deletedAt: null })).toBe(1);
   });
 

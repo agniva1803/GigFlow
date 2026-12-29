@@ -46,12 +46,10 @@ export const loadLead = async (id: string) => {
   return lead;
 };
 
-/** Lead must exist and be visible to the actor; a trashed lead is a 404 to outsiders. */
+/** Lead must exist and be visible to the actor. Anything the actor cannot see is a 404, same as a missing lead. */
 export const loadVisibleLead = async (id: string, actor: Actor) => {
   const lead = await loadLead(id);
-  if (!leadAccess.canView(actor, lead)) {
-    throw lead.deletedAt ? new AppError(404, 'Lead not found') : new AppError(403, 'Access denied');
-  }
+  if (!leadAccess.canView(actor, lead)) throw new AppError(404, 'Lead not found');
   return lead;
 };
 

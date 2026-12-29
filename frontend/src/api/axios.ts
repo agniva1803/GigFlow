@@ -22,10 +22,14 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    // A 401 from the login/register call itself means "wrong credentials", not "your session ended".
+    // Redirecting there reloads the page and wipes the error message the user needs to see.
+    const url: string = error.config?.url ?? '';
+    const isCredentialCheck = /^\/?auth\/(login|register)\b/.test(url);
+    if (error.response?.status === 401 && !isCredentialCheck) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-      window.location.href = '/login';
+      if (window.location.pathname !== '/login') window.location.href = '/login';
     }
     return Promise.reject(error);
   }
