@@ -13,7 +13,7 @@ test.describe('leads and the pipeline board', () => {
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: 'Create Lead' }).click();
     await expect(dialog).toBeVisible(); // still open: nothing was created
-    await expect(dialog.locator('p.text-red-500').first()).toBeVisible();
+    await expect(dialog.locator('p[id$="-error"]').first()).toBeVisible();
 
     const name = uniq('Acme');
     await dialog.getByLabel('Full Name').fill(name);

@@ -152,7 +152,7 @@ export const LeadsPage = () => {
           {filters.status && (
             <button
               onClick={() => handleFiltersChange({ status: '', page: 1 })}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 hover:bg-brand-100 transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-400 hover:bg-brand-100 transition-colors"
             >
               Stage: {stages.find((s) => s.key === filters.status)?.label ?? filters.status} ×
             </button>
@@ -160,7 +160,7 @@ export const LeadsPage = () => {
           {filters.source && (
             <button
               onClick={() => handleFiltersChange({ source: '', page: 1 })}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 hover:bg-brand-100 transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-400 hover:bg-brand-100 transition-colors"
             >
               Source: {filters.source} ×
             </button>

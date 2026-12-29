@@ -11,7 +11,7 @@
     --bg-tertiary: #f1f5f9;
     --text-primary: #0f172a;
     --text-secondary: #475569;
-    --text-muted: #94a3b8;
+    --text-muted: #586579;
     --border: #e2e8f0;
     --border-strong: #cbd5e1;
   }
@@ -21,8 +21,8 @@
     --bg-secondary: #111827;
     --bg-tertiary: #1e293b;
     --text-primary: #f1f5f9;
-    --text-secondary: #94a3b8;
-    --text-muted: #64748b;
+    --text-secondary: #b4c0d1;
+    --text-muted: #94a3b8;
     --border: #1e293b;
     --border-strong: #334155;
   }
@@ -51,7 +51,7 @@
   }
 
   .btn-primary {
-    @apply bg-brand-600 hover:bg-brand-700 text-white font-medium px-4 py-2 rounded-xl transition-all duration-200 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply bg-brand-700 hover:bg-brand-800 text-white font-medium px-4 py-2 rounded-xl transition-all duration-200 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed;
   }
 
   .btn-secondary {

@@ -148,7 +148,7 @@ export const CopilotPage = () => {
             {turns.map((t) => (
               <div key={t.id} className="space-y-3">
                 <div className="flex justify-end">
-                  <div className="max-w-[85%] rounded-2xl rounded-br-md px-4 py-2.5 text-sm bg-brand-600 text-white whitespace-pre-wrap break-words">{t.question}</div>
+                  <div className="max-w-[85%] rounded-2xl rounded-br-md px-4 py-2.5 text-sm bg-brand-700 text-white whitespace-pre-wrap break-words">{t.question}</div>
                 </div>
 
                 {t.error && (

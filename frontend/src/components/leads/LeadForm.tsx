@@ -176,7 +176,7 @@ export const LeadForm = ({ lead, onSuccess }: LeadFormProps) => {
           <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>Only an admin can change who this lead is assigned to.</p>
         )}
         {assigneesError && (
-          <p className="text-xs mt-1 text-red-500" role="alert">Couldn't load the list of people. You can still save; the assignee won't change.</p>
+          <p className="text-xs mt-1 text-red-600 dark:text-red-400" role="alert">Couldn't load the list of people. You can still save; the assignee won't change.</p>
         )}
       </div>
 

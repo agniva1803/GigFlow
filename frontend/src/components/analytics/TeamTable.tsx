@@ -16,7 +16,7 @@ export const TeamTable = () => {
       {isLoading ? (
         <div className="skeleton h-24 w-full" />
       ) : (
-        <div className="overflow-x-auto -mx-1">
+        <div className="overflow-x-auto -mx-1" role="region" aria-label="Team performance table" tabIndex={0}>
           <table className="w-full text-sm min-w-[520px]">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>

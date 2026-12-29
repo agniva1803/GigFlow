@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Menu } from 'lucide-react';
@@ -14,6 +14,19 @@ export const Layout = ({ children }: LayoutProps) => {
   const [openAt, setOpenAt] = useState<string | null>(null);
   const navOpen = openAt === pathname;
   const setNavOpen = (open: boolean) => setOpenAt(open ? pathname : null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+
+  // Escape closes the drawer and hands focus back to the button that opened it.
+  useEffect(() => {
+    if (!navOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpenAt(null);
+      menuButton.current?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [navOpen]);
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: 'var(--bg-primary)' }}>
@@ -25,7 +38,9 @@ export const Layout = ({ children }: LayoutProps) => {
         style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border)' }}
       >
         <button
+          ref={menuButton}
           onClick={() => setNavOpen(true)}
+          aria-expanded={navOpen}
           aria-label="Open navigation"
           className="p-2 -ml-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
           style={{ color: 'var(--text-primary)' }}

@@ -72,7 +72,7 @@ export const DashboardPage = () => {
         <h1 className="text-2xl font-display font-bold" style={{ color: 'var(--text-primary)' }}>Dashboard</h1>
         <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
           Welcome back, <span className="font-medium" style={{ color: 'var(--text-secondary)' }}>{user?.name}</span>
-          {user?.role === 'admin' && <span className="ml-1.5 text-xs px-1.5 py-0.5 rounded bg-brand-100 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 font-medium">Admin</span>}
+          {user?.role === 'admin' && <span className="ml-1.5 text-xs px-1.5 py-0.5 rounded bg-brand-100 dark:bg-brand-900/30 text-brand-700 dark:text-brand-400 font-medium">Admin</span>}
           <span className="ml-2">· {user?.role === 'admin' ? 'All sales reps' : 'Your pipeline'}</span>
         </p>
       </div>
@@ -103,7 +103,7 @@ export const DashboardPage = () => {
           Array.from({ length: 4 }).map((_, i) => <StatCardSkeleton key={i} />)
         ) : (
           <>
-            <Kpi label="Total leads" value={o.total} hint="Excludes the trash" scope="now" icon={Layers} tone="bg-brand-100 text-brand-600 dark:bg-brand-900/30 dark:text-brand-400" />
+            <Kpi label="Total leads" value={o.total} hint="Excludes the trash" scope="now" icon={Layers} tone="bg-brand-100 text-brand-700 dark:bg-brand-900/30 dark:text-brand-400" />
             <Kpi label="In progress" value={o.conversion.open} hint="In open stages" scope="now" icon={Layers} tone="bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400" />
             <Kpi label="Won" value={o.conversion.won} hint="Every lead ever won" scope="all-time" icon={Trophy} tone="bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400" />
             <Kpi
@@ -120,7 +120,7 @@ export const DashboardPage = () => {
 
       {o && o.total === 0 && (
         <div className="card p-8 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>
-          No leads yet. <Link to="/leads" className="text-brand-600 dark:text-brand-400 underline">Add your first lead</Link> to see the funnel.
+          No leads yet. <Link to="/leads" className="text-brand-700 dark:text-brand-400 underline">Add your first lead</Link> to see the funnel.
         </div>
       )}
 
@@ -184,7 +184,7 @@ export const DashboardPage = () => {
           </div>
 
           <Section title="Performance by source" scope="all-time">
-            <div className="overflow-x-auto -mx-1">
+            <div className="overflow-x-auto -mx-1" role="region" aria-label="Performance by source table" tabIndex={0}>
               <table className="w-full text-sm min-w-[420px]">
                 <thead>
                   <tr className="text-left text-xs uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>

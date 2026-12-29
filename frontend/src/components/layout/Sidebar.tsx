@@ -55,7 +55,7 @@ export const Sidebar = ({ open, onClose }: SidebarProps) => {
     {open && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={onClose} aria-hidden="true" />}
     <aside
       aria-label="Main navigation"
-      className={`fixed left-0 top-0 h-full w-64 lg:w-60 flex flex-col border-r z-40 transition-transform duration-200 lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
+      className={`fixed left-0 top-0 h-full w-64 lg:w-60 flex flex-col border-r z-40 transition-[transform,visibility] duration-200 lg:translate-x-0 lg:visible ${open ? 'translate-x-0 visible' : '-translate-x-full invisible'}`}
       style={{
         backgroundColor: 'var(--bg-secondary)',
         borderColor: 'var(--border)',
@@ -84,7 +84,7 @@ export const Sidebar = ({ open, onClose }: SidebarProps) => {
               to={path}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 group ${
                 isActive
-                  ? 'bg-brand-50 dark:bg-brand-900/20 text-brand-600 dark:text-brand-400'
+                  ? 'bg-brand-50 dark:bg-brand-900/20 text-brand-700 dark:text-brand-400'
                   : 'hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
               style={!isActive ? { color: 'var(--text-secondary)' } : {}}
@@ -120,7 +120,7 @@ export const Sidebar = ({ open, onClose }: SidebarProps) => {
           style={{ backgroundColor: 'var(--bg-tertiary)' }}
         >
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 bg-brand-600 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+            <div className="w-7 h-7 bg-brand-700 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
               {user?.name?.[0]?.toUpperCase() ?? 'U'}
             </div>
             <div className="flex-1 min-w-0">

@@ -43,7 +43,7 @@ export const ScoreCard = ({ leadId }: { leadId: string }) => {
               <li key={f.key} className="text-sm">
                 <div className="flex items-baseline justify-between gap-3">
                   <span style={{ color: 'var(--text-primary)' }}>{f.label}</span>
-                  <span data-testid="factor-points" className={`font-mono font-semibold ${f.points > 0 ? 'text-emerald-600 dark:text-emerald-400' : f.points < 0 ? 'text-red-600 dark:text-red-400' : ''}`} style={f.points === 0 ? { color: 'var(--text-muted)' } : undefined}>
+                  <span data-testid="factor-points" className={`font-mono font-semibold ${f.points > 0 ? 'text-emerald-700 dark:text-emerald-400' : f.points < 0 ? 'text-red-700 dark:text-red-400' : ''}`} style={f.points === 0 ? { color: 'var(--text-muted)' } : undefined}>
                     {f.points > 0 ? `+${f.points}` : f.points}
                   </span>
                 </div>

@@ -25,9 +25,10 @@ export const LeadFiltersBar = ({
     <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
       {/* Search */}
       <div className="relative flex-1 min-w-0">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: 'var(--text-muted)' }} />
+        <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: 'var(--text-muted)' }} />
         <input
           type="text"
+          aria-label="Search leads by name or email"
           className="input pl-9 w-full"
           placeholder="Search by name or email..."
           value={searchValue}
@@ -43,6 +44,7 @@ export const LeadFiltersBar = ({
 
         {/* Status filter */}
         <select
+          aria-label="Filter by stage"
           className="input py-2 text-sm w-auto cursor-pointer"
           value={filters.status ?? ''}
           onChange={(e) => onChange({ status: (e.target.value as LeadStatus) || undefined, page: 1 })}
@@ -55,6 +57,7 @@ export const LeadFiltersBar = ({
 
         {/* Source filter */}
         <select
+          aria-label="Filter by source"
           className="input py-2 text-sm w-auto cursor-pointer"
           value={filters.source ?? ''}
           onChange={(e) => onChange({ source: (e.target.value as LeadSource) || undefined, page: 1 })}
@@ -67,6 +70,7 @@ export const LeadFiltersBar = ({
 
         {/* Sort */}
         <select
+          aria-label="Sort order"
           className="input py-2 text-sm w-auto cursor-pointer"
           value={filters.sort}
           onChange={(e) => onChange({ sort: e.target.value as 'latest' | 'oldest', page: 1 })}

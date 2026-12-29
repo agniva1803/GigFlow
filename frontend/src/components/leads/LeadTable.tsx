@@ -92,10 +92,10 @@ export const LeadTable = ({ leads, isLoading, pagination, onPageChange }: LeadTa
                   <tr key={lead._id} className="border-b transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50" style={{ borderColor: 'var(--border)' }}>
                     <td className="px-4 py-3">
                       <Link to={`/leads/${lead._id}`} className="flex items-center gap-2.5 group">
-                        <div className="w-7 h-7 rounded-full bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center text-xs font-bold text-brand-600 dark:text-brand-400 flex-shrink-0">
+                        <div className="w-7 h-7 rounded-full bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center text-xs font-bold text-brand-700 dark:text-brand-400 flex-shrink-0">
                           {lead.name[0]?.toUpperCase()}
                         </div>
-                        <span className="font-medium group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors" style={{ color: 'var(--text-primary)' }}>{lead.name}</span>
+                        <span className="font-medium group-hover:text-brand-700 dark:group-hover:text-brand-400 transition-colors" style={{ color: 'var(--text-primary)' }}>{lead.name}</span>
                       </Link>
                     </td>
                     <td className="px-4 py-3" style={{ color: 'var(--text-secondary)' }}>{lead.email}</td>
@@ -108,7 +108,7 @@ export const LeadTable = ({ leads, isLoading, pagination, onPageChange }: LeadTa
                     <td className="px-4 py-3">
                       {canModifyLead(lead) ? (
                         <div className="flex items-center gap-1">
-                          <button onClick={() => setEditingLead(lead)} className="p-1.5 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/20 hover:text-brand-600 transition-colors" style={{ color: 'var(--text-muted)' }} title="Edit lead" aria-label="Edit lead">
+                          <button onClick={() => setEditingLead(lead)} className="p-1.5 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/20 hover:text-brand-700 transition-colors" style={{ color: 'var(--text-muted)' }} title="Edit lead" aria-label="Edit lead">
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
                           {canDeleteLead(user, lead) && (<button onClick={() => setDeletingId(lead._id)} className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-500 transition-colors" style={{ color: 'var(--text-muted)' }} title="Delete lead" aria-label="Delete lead">
