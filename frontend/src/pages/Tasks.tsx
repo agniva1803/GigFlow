@@ -6,18 +6,21 @@ import { useTaskActions } from '../hooks/useTaskActions';
 import { useAuthStore } from '../store/authStore';
 import { localDayBounds } from '../lib/stageStyle';
 import { TaskItem } from '../components/tasks/TaskItem';
+import { ErrorState } from '../components/ui/ErrorState';
 import type { TaskState } from '../types';
 
 const TABS: { state: TaskState; label: string }[] = [
   { state: 'overdue', label: 'Overdue' },
   { state: 'today', label: 'Today' },
+  { state: 'upcoming', label: 'Upcoming' },
   { state: 'open', label: 'All open' },
   { state: 'done', label: 'Done' },
 ];
 
 const EMPTY: Record<TaskState, string> = {
   overdue: 'Nothing overdue. Nice.',
-  today: 'No follow-ups due today.',
+  today: 'Nothing else due today.',
+  upcoming: 'Nothing scheduled after today. Add follow-ups from a lead.',
   open: 'No open follow-ups. Add them from a lead.',
   done: 'Completed follow-ups show up here.',
   all: '',
@@ -35,13 +38,14 @@ export const TasksPage = () => {
   });
   const summary = summaryRes?.data;
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['tasks', state, scope],
     queryFn: () => tasksApi.list({ state, scope, ...localDayBounds() }),
   });
   const tasks = data?.data ?? [];
   const busy = toggle.isPending || remove.isPending;
-  const count = (s: TaskState) => (s === 'overdue' ? summary?.overdue : s === 'today' ? summary?.dueToday : s === 'open' ? summary?.open : undefined);
+  const count = (s: TaskState) =>
+    s === 'overdue' ? summary?.overdue : s === 'today' ? summary?.dueToday : s === 'upcoming' ? summary?.upcoming : s === 'open' ? summary?.open : undefined;
 
   return (
     <div className="space-y-6">
@@ -49,7 +53,10 @@ export const TasksPage = () => {
         <div>
           <h1 className="text-2xl font-display font-bold" style={{ color: 'var(--text-primary)' }}>Follow-ups</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--text-muted)' }}>
-            Reminders show here and in the sidebar badge. They are not emailed.
+            Reminders show here and in the sidebar badge. They are not emailed or pushed.
+          </p>
+          <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }} data-testid="task-legend">
+            <strong>Overdue</strong> is past its time · <strong>Today</strong> is due later today · <strong>Upcoming</strong> is due after today. Each open follow-up is in exactly one of them.
           </p>
         </div>
         {user?.role === 'admin' && (
@@ -93,7 +100,13 @@ export const TasksPage = () => {
         })}
       </div>
 
-      {isLoading ? (
+      {isError ? (
+        <ErrorState
+          title="Couldn't load your follow-ups"
+          message="They are not gone and nothing was changed. Check your connection and try again."
+          onRetry={() => void refetch()}
+        />
+      ) : isLoading ? (
         <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="skeleton h-16 w-full" />)}</div>
       ) : tasks.length === 0 ? (
         <div className="card py-14 flex flex-col items-center gap-2 text-center">
@@ -106,6 +119,11 @@ export const TasksPage = () => {
             <TaskItem key={t._id} task={t} busy={busy} onToggle={(x) => toggle.mutate(x)} onDelete={(x) => remove.mutate(x)} />
           ))}
         </ul>
+      )}
+      {!isError && tasks.length >= 200 && (
+        <p className="text-xs rounded-xl px-3 py-2 bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300" role="status">
+          Showing the first 200. Complete or delete some, and the rest will appear.
+        </p>
       )}
     </div>
   );

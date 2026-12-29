@@ -249,6 +249,45 @@ describe('follow-up tasks: reminders list', () => {
     expect(titles(await listTasks(rep, '?state=all'))).toEqual(['Overdue', 'Done', 'Today', 'Later']);
   });
 
+  it('buckets never overlap: every open task is in exactly one of overdue / today / upcoming, and the counts add up', async () => {
+    const { rep } = await setup();
+    // one more, due earlier today: already overdue, so it is NOT in "today"
+    const lead = (await postLead(rep, { name: 'Early' })).body.data._id;
+    await addTask(rep, lead, { title: 'Earlier today', dueAt: iso(-1) });
+    const q = `dayStart=${encodeURIComponent(iso(-3))}&dayEnd=${encodeURIComponent(iso(5))}`; // the day began 3 h ago, so "Earlier today" (1 h ago) is inside the day but already overdue
+    const overdue = titles(await listTasks(rep, '?state=overdue'));
+    const today = titles(await listTasks(rep, `?state=today&${q}`));
+    const upcoming = titles(await listTasks(rep, `?state=upcoming&dayEnd=${encodeURIComponent(iso(5))}`));
+    expect(overdue).toEqual(['Overdue', 'Earlier today']);
+    expect(today).toEqual(['Today']);
+    expect(upcoming).toEqual(['Later']);
+    const open = titles(await listTasks(rep, '?state=open'));
+    expect([...overdue, ...today, ...upcoming].sort()).toEqual([...open].sort());
+    expect(new Set([...overdue, ...today, ...upcoming]).size).toBe(open.length); // no task in two buckets
+    const sum = (await request(app).get(`/api/tasks/summary?dayEnd=${encodeURIComponent(iso(5))}`).set(auth(rep))).body.data;
+    expect(sum).toEqual({ open: 4, overdue: 2, dueToday: 1, upcoming: 1 });
+    expect(sum.open).toBe(sum.overdue + sum.dueToday + sum.upcoming);
+  });
+
+  it('upcoming needs a day end, and a day end in the past cannot put an overdue task in "upcoming"', async () => {
+    const { rep } = await setup();
+    expect((await listTasks(rep, '?state=upcoming')).status).toBe(400);
+    const pastEnd = `?state=upcoming&dayEnd=${encodeURIComponent(iso(-100))}`;
+    expect(titles(await listTasks(rep, pastEnd))).toEqual(['Today', 'Later']); // never "Overdue"
+  });
+
+  it('done lists the newest completions first, and an old completion cannot crowd them out', async () => {
+    const rep = await makeUser('sales');
+    const lead = (await postLead(rep)).body.data._id;
+    const first = await addTask(rep, lead, { title: 'Completed first', dueAt: iso(-200) });
+    const second = await addTask(rep, lead, { title: 'Completed second', dueAt: iso(-100) });
+    await act(`/api/tasks/${first.body.data._id}/complete`, rep);
+    await new Promise((r) => setTimeout(r, 15));
+    await act(`/api/tasks/${second.body.data._id}/complete`, rep);
+    // second was due LATER but completed LATER still: newest completion first (by due date it would be the other way round).
+    expect(titles(await listTasks(rep, '?state=done'))).toEqual(['Completed second', 'Completed first']);
+  });
+
   it('state=today without day boundaries is a 400', async () => {
     const { rep } = await setup();
     expect((await listTasks(rep, '?state=today')).status).toBe(400);
@@ -305,11 +344,11 @@ describe('follow-up tasks: reminders list', () => {
     const q = `?dayEnd=${encodeURIComponent(iso(5))}`;
     let res = await request(app).get(`/api/tasks/summary${q}`).set(auth(rep));
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ open: 3, overdue: 1, dueToday: 1 });
+    expect(res.body.data).toEqual({ open: 3, overdue: 1, dueToday: 1, upcoming: 1 });
 
     await delLead(rep, id);
     res = await request(app).get(`/api/tasks/summary${q}`).set(auth(rep));
-    expect(res.body.data).toEqual({ open: 0, overdue: 0, dueToday: 0 });
+    expect(res.body.data).toEqual({ open: 0, overdue: 0, dueToday: 0, upcoming: 0 });
   });
 
   it('requires authentication', async () => {

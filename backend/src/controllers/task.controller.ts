@@ -104,18 +104,29 @@ export const listTasks = asyncHandler<AuthRequest>(async (req, res: Response) =>
     filter['assignedTo'] = new Types.ObjectId(actor.id);
   }
 
+  // The buckets never overlap, so each open task is in exactly one of them:
+  //   overdue  = due before now
+  //   today    = due from now until the end of the viewer's day
+  //   upcoming = due after the end of the viewer's day
+  // (A task due earlier today is overdue, not "today": it already needs attention.)
+  const dayEnd = q.dayEnd ? new Date(q.dayEnd) : now;
+  const boundary = dayEnd > now ? dayEnd : now;
   switch (q.state) {
     case 'open': filter['completedAt'] = null; break;
     case 'done': filter['completedAt'] = trusted({ $ne: null }); break;
     case 'overdue': filter['completedAt'] = null; filter['dueAt'] = trusted({ $lt: now }); break;
     case 'today':
       filter['completedAt'] = null;
-      filter['dueAt'] = trusted({ $gte: new Date(q.dayStart as string), $lte: new Date(q.dayEnd as string) });
+      filter['dueAt'] = trusted({ $gte: now, $lte: boundary });
+      break;
+    case 'upcoming':
+      filter['completedAt'] = null;
+      filter['dueAt'] = trusted({ $gt: boundary });
       break;
     default: break;
   }
 
-  const tasks = await visibleTasks(actor, filter, q.limit);
+  const tasks = await visibleTasks(actor, filter, q.limit, q.state === 'done' ? { completedAt: -1 } : undefined);
   const people = await User.find({ _id: trusted({ $in: tasks.map((t) => t.assignedTo) }) }).select('name email').lean();
   const pById = new Map(people.map((u) => [String(u._id), u]));
   sendSuccess(res, tasks.map((t) => ({ ...t, assignedTo: pById.get(String(t.assignedTo)) ?? t.assignedTo })));
@@ -129,7 +140,10 @@ export const taskSummary = asyncHandler<AuthRequest>(async (req, res: Response) 
   const end = dayEnd ? new Date(dayEnd) : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 23, 59, 59, 999));
 
   const open = await visibleTasks(actor, { assignedTo: new Types.ObjectId(actor.id), completedAt: null }, MAX_SCAN);
+  const boundary = end > now ? end : now;
   const overdue = open.filter((t) => t.dueAt < now).length;
-  const dueToday = open.filter((t) => t.dueAt >= now && t.dueAt <= end).length;
-  sendSuccess(res, { open: open.length, overdue, dueToday });
+  const dueToday = open.filter((t) => t.dueAt >= now && t.dueAt <= boundary).length;
+  const upcoming = open.filter((t) => t.dueAt > boundary).length;
+  // open = overdue + dueToday + upcoming, always.
+  sendSuccess(res, { open: open.length, overdue, dueToday, upcoming });
 });

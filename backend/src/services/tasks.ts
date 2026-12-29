@@ -108,8 +108,14 @@ export const createFollowUp = async (actor: Actor, leadId: string, body: FollowU
  */
 export const MAX_SCAN = 500;
 
-export const visibleTasks = async (actor: Actor, filter: Record<string, unknown>, limit: number) => {
-  const candidates = await Task.find(filter).sort({ dueAt: 1 }).limit(MAX_SCAN).lean();
+export const visibleTasks = async (
+  actor: Actor,
+  filter: Record<string, unknown>,
+  limit: number,
+  /** Default: soonest due first. The "done" list passes completedAt: -1 so the newest completions are kept, not the oldest. */
+  sort: Record<string, 1 | -1> = { dueAt: 1 }
+) => {
+  const candidates = await Task.find(filter).sort(sort).limit(MAX_SCAN).lean();
   const leadIds = [...new Set(candidates.map((t) => String(t.lead)))].map((id) => new Types.ObjectId(id));
   const visible = await Lead.find({ $and: [{ _id: trusted({ $in: leadIds }) }, visibilityFilter(actor)] })
     .select('name status')

@@ -229,7 +229,11 @@ so instead of implying one. Win rate is a record of past results, not a forecast
 ### Follow-up tasks and reminders
 - A follow-up has a title, due date-time, optional notes and an assignee. Sales users can
   assign only to themselves; admins to anyone who can see the lead.
-- **Follow-ups** page: Overdue / Today / All open / Done (admins can switch to "Everyone").
+- **Follow-ups** page: Overdue / Today / Upcoming / All open / Done (admins can switch to "Everyone").
+  The first three never overlap: **Overdue** is past its time (including earlier today), **Today** is due
+  later today, **Upcoming** is due after today, so every open follow-up is in exactly one and the badge on
+  each tab equals the number of rows under it. **Done** lists the newest completions first. If the list
+  cannot be loaded the page says so with a retry instead of "Nothing overdue".
   The sidebar shows an overdue count. Each lead page has its own follow-up list.
 - Tasks inherit lead permissions: you only see a task if you can see its lead, and
   trashing a lead pauses its follow-ups.

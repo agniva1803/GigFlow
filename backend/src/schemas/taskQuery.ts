@@ -10,7 +10,7 @@ const iso = z.string().datetime({ offset: true });
 export const taskListQuerySchema = z
   .object({
     scope: z.preprocess(blankToUndefined, z.enum(['mine', 'all']).default('mine')),
-    state: z.preprocess(blankToUndefined, z.enum(['open', 'overdue', 'today', 'done', 'all']).default('open')),
+    state: z.preprocess(blankToUndefined, z.enum(['open', 'overdue', 'today', 'upcoming', 'done', 'all']).default('open')),
     assignee: z.preprocess(blankToUndefined, z.string().regex(/^[a-f0-9]{24}$/i).optional()),
     dayStart: z.preprocess(blankToUndefined, iso.optional()),
     dayEnd: z.preprocess(blankToUndefined, iso.optional()),
@@ -18,6 +18,10 @@ export const taskListQuerySchema = z
   })
   .refine((q) => q.state !== 'today' || (q.dayStart && q.dayEnd), {
     message: 'state=today requires dayStart and dayEnd (ISO timestamps)',
+    path: ['state'],
+  })
+  .refine((q) => q.state !== 'upcoming' || q.dayEnd, {
+    message: 'state=upcoming requires dayEnd (ISO timestamp)',
     path: ['state'],
   });
 export type TaskListQuery = z.infer<typeof taskListQuerySchema>;

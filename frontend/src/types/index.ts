@@ -156,12 +156,13 @@ export interface Task {
   createdAt: string;
 }
 
-export type TaskState = 'open' | 'overdue' | 'today' | 'done' | 'all';
+export type TaskState = 'open' | 'overdue' | 'today' | 'upcoming' | 'done' | 'all';
 
 export interface TaskSummary {
   open: number;
   overdue: number;
   dueToday: number;
+  upcoming: number;
 }
 
 export interface FunnelRow {
