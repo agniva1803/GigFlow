@@ -23,6 +23,6 @@ services:
       - key: TRUST_PROXY
         value: 1
       # Optional AI Copilot. Add ANTHROPIC_API_KEY by hand in the Render dashboard (never commit it);
-      # without it the Copilot page shows "not switched on". Tunables are in backend/.env.example.
+      # without it the built-in rule-based assistant runs (no outside AI). Tunables are in backend/.env.example.
       - key: ANTHROPIC_API_KEY
         sync: false

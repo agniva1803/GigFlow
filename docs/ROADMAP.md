@@ -24,7 +24,8 @@ Constraint from the brief: keep the stack (React/TS/Vite/Tailwind/Zustand/TanSta
 | **M2** | CRM pipeline: Kanban + drag-and-drop, configurable stages, follow-up tasks/reminders, lead ageing, funnel/conversion/team analytics, trash UI, accessible modals, mobile layout | Done, except the **assignee picker** (needs a `GET /api/users` endpoint that does not exist yet) — see "M2 notes" below |
 | **M3** | AI Copilot (Anthropic TS SDK, server-side key): 7 tools, permission-scoped, approval for writes, prompt-injection defence, bounded loop, timeouts, token/cost logging | Done against a **scripted fake model**; **never run against the real Anthropic API** — see "M3 notes" |
 | **M4** | Deterministic, explainable lead scoring (score card, dashboard "Top opportunities", API, two read-only Copilot tools) + AI eval harness | Done. The score is an **unvalidated heuristic**, and the evals have **never been run against a real model** — see "M4 notes" |
-| **M5** | Committed Playwright suite in CI, tracing decision, deployment guide and smoke script | Done in the repo. The **CI job and the deployment guide have not run on GitHub/Render yet** — see "M5 notes" |
+| **M5** | Committed Playwright suite in CI, tracing decision, deployment guide and smoke script | Done and merged. The deployment guide was used for a real Render deploy; see "M5 notes" |
+| **M5.1** | A Copilot that needs no API key (built-in rule-based assistant), and a "Can't reach the server" message on sign-in | In the repo, **not yet deployed** — see "M5.1 notes" |
 
 ## M2 notes — decisions and known limits
 
@@ -84,6 +85,19 @@ Constraint from the brief: keep the stack (React/TS/Vite/Tailwind/Zustand/TanSta
   - The suite ran locally on FerretDB. The CI job (real MongoDB 7, a fresh browser install) has not run yet.
   - `scripts/smoke.sh` was run against a local copy only, not against Render/Vercel.
   - Nothing was deployed or verified on Render, Vercel or Atlas from here.
+
+## M5.1 notes — decisions and known limits
+
+- **D31 A built-in assistant instead of a hosted model, by request.** The owner wanted the Copilot to work without an Anthropic key and without sending lead text to a third party. A language model cannot honestly be run for free inside a 512 MB free web service, so the default engine is a deterministic, rule-based assistant (`services/ai/builtin.ts`) that plugs into the same `LlmClient` interface as Claude. It is labelled in the UI as "Built-in assistant, no outside AI", says when it does not understand, and is **not** presented as a language model.
+- **D32 What the built-in assistant can and cannot do.** It maps a question to one of the existing tools and phrases the answer from the real result. It cannot answer free-form questions, follow a conversation (each message stands alone: "And overdue ones?" works, "tell me more" does not), or write anything but a fixed-wording draft. In exchange it is deterministic, free, fast, and safe by construction: it never computes a score, never copies a lead's notes into a draft, never echoes notes that look like instructions to an AI, proposes one follow-up at a time, and uses the same permission checks and human approval as any engine.
+- **D33 An outside-model adapter (Groq, Gemini, OpenRouter) was deliberately not built.** They need a key too, and would send lead text to a third party, which the owner ruled out. If that changes, it is one new class behind `LlmClient`, and the existing evals (`npm run eval`) can grade it.
+- **D34 "Failed" is not an error message.** Sign-in and register showed "Login failed" / "Registration failed" whenever the browser got no reply at all, which sent a real debugging session after the wrong cause (a CORS allow-list mismatch). They now say "Can't reach the server" in that case, and a browser test covers it.
+- **Verification**
+  - The 21 AI evals pass against the built-in assistant (`npm run eval -- --builtin`). I wrote the assistant after reading those cases, so that pass is **not** an independent measurement; 20 extra tests use different wordings and found 3 real gaps (fixed).
+  - Mutation checks (breaking the assistant and config on purpose) — see AUDIT §6f.
+- **Limits, stated plainly**
+  - English only; a lead whose name is a common word can be mistaken for a question.
+  - Not yet deployed to Render, so the live Copilot page still shows the old "not switched on" text until this is merged and deployed.
 
 ## Open questions (they change what gets built)
 

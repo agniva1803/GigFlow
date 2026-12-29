@@ -39,8 +39,13 @@ const envSchema = z.object({
   RATE_LIMIT_API_MAX: optionalInt(300, 1, 100000),
   RATE_LIMIT_BULK_MAX: optionalInt(10, 1, 100000),
 
-  // ---- AI Copilot (all optional: without a key the copilot is simply disabled) ----
+  // ---- AI Copilot (all optional). Without a key the built-in rule-based assistant runs (no outside AI);
+  // set AI_BUILTIN=false to switch the Copilot off entirely when there is no key. ----
   ANTHROPIC_API_KEY: z.preprocess(emptyToUndefined, z.string().min(20).optional()),
+  AI_BUILTIN: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() !== '' ? v.trim().toLowerCase() : undefined),
+    z.enum(['true', 'false', '1', '0', 'on', 'off', 'yes', 'no'], { error: 'AI_BUILTIN must be true or false' }).default('true')
+  ),
   AI_MODEL: z.preprocess(emptyToUndefined, z.string().min(3).max(100).default('claude-sonnet-5-5')),
   AI_MAX_STEPS: optionalInt(6, 1, 12),
   AI_STEP_TIMEOUT_MS: optionalInt(30000, 1000, 120000),
@@ -65,6 +70,8 @@ export interface AppConfig {
   rateLimit: { windowMs: number; authMax: number; apiMax: number; bulkMax: number; aiMax: number };
   ai: {
     enabled: boolean;
+    /** 'anthropic' = a real model through the API key; 'builtin' = the rule-based assistant on this server; 'none' = off. */
+    provider: 'anthropic' | 'builtin' | 'none';
     apiKey?: string;
     model: string;
     maxSteps: number;
@@ -134,6 +141,8 @@ export const parseEnv = (env: NodeJS.ProcessEnv = process.env): AppConfig => {
   if (problems.length > 0) throw new ConfigError(problems);
 
   const isProduction = e.NODE_ENV === 'production';
+  const builtinOn = !['false', '0', 'off', 'no'].includes(e.AI_BUILTIN);
+  const provider: AppConfig['ai']['provider'] = e.ANTHROPIC_API_KEY ? 'anthropic' : builtinOn ? 'builtin' : 'none';
   return {
     nodeEnv: e.NODE_ENV,
     isProduction,
@@ -155,9 +164,10 @@ export const parseEnv = (env: NodeJS.ProcessEnv = process.env): AppConfig => {
       aiMax: e.AI_RATE_LIMIT_MAX,
     },
     ai: {
-      enabled: !!e.ANTHROPIC_API_KEY,
+      enabled: provider !== 'none',
+      provider,
       apiKey: e.ANTHROPIC_API_KEY,
-      model: e.AI_MODEL,
+      model: provider === 'builtin' ? 'built-in' : e.AI_MODEL,
       maxSteps: e.AI_MAX_STEPS,
       stepTimeoutMs: e.AI_STEP_TIMEOUT_MS,
       totalTimeoutMs: e.AI_TOTAL_TIMEOUT_MS,

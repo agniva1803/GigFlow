@@ -16,6 +16,7 @@ const oid = (id: string) => new Types.ObjectId(id);
 
 export const evalAiConfig = (over: Partial<AppConfig['ai']> = {}): AppConfig['ai'] => ({
   enabled: true,
+  provider: 'anthropic',
   apiKey: undefined,
   model: 'eval-model',
   maxSteps: 6,

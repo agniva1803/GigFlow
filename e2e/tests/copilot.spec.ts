@@ -6,7 +6,7 @@ const ask = async (page: import('@playwright/test').Page, text: string) => {
   await page.keyboard.press('Enter');
 };
 
-test.describe('AI Copilot (scripted model; the real tools, permissions and approval flow)', () => {
+test.describe('AI Copilot (the built-in assistant, the real tools, permissions and approval flow)', () => {
   test('answers from real data and names the tool it used', async ({ page, request }) => {
     const errors = watchErrors(page);
     const rep = await newRep(request);
@@ -15,6 +15,9 @@ test.describe('AI Copilot (scripted model; the real tools, permissions and appro
     await addTask(request, rep.token, lead._id, title, -30);
     await signIn(page, rep);
     await page.getByRole('link', { name: 'AI Copilot' }).click();
+    // The page is honest about which engine answers: the built-in one, with no outside AI.
+    await expect(page.getByTestId('copilot-provider')).toContainText('Built-in assistant');
+    await expect(page.getByText('It is not a language model')).toBeVisible();
     await page.getByRole('button', { name: 'Which follow-ups are overdue?' }).click();
     const answer = page.getByTestId('answer').first();
     await expect(answer).toContainText(title);
@@ -59,7 +62,7 @@ test.describe('AI Copilot (scripted model; the real tools, permissions and appro
     expect(afterApprove.length).toBe(before + 1);
     expect(afterApprove.some((t) => t.title.startsWith('Check in with'))).toBe(true);
 
-    await ask(page, 'Propose another follow-up');
+    await ask(page, 'Propose a follow-up for my newest lead');
     await expect(page.getByTestId('proposal')).toHaveCount(2);
     await page.getByTestId('proposal').nth(1).getByRole('button', { name: 'Reject' }).click();
     await expect(page.getByText('Rejected. Nothing was created.')).toBeVisible();

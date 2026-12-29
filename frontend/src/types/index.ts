@@ -197,6 +197,8 @@ export interface TeamAnalytics {
 // ── AI Copilot ──────────────────────────────────────────────
 export interface AiStatus {
   enabled: boolean;
+  /** 'builtin' = the rule-based assistant on the server (no outside AI); 'anthropic' = a real model; 'none' = off. */
+  provider: 'anthropic' | 'builtin' | 'none';
   model: string | null;
   dailyTokenLimit: number;
   tokensUsedToday: number;

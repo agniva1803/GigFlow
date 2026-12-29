@@ -10,6 +10,7 @@ import { createTaskRouter } from './routes/task.routes';
 import { createAnalyticsRouter } from './routes/analytics.routes';
 import { createAiRouter } from './routes/ai.routes';
 import { AnthropicLlm, LlmClient } from './services/ai/llm';
+import { builtinAssistant } from './services/ai/builtin';
 import { notFound, errorHandler } from './middleware/errorHandler';
 import { createRateLimiters } from './middleware/rateLimiter';
 import { swaggerSpec } from './config/swagger';
@@ -21,7 +22,7 @@ import { AppConfig, getConfig } from './config/env';
  * server.ts, and tests can build isolated apps.
  */
 export interface AppDeps {
-  /** Inject a fake model in tests. Default: the real Anthropic client when ANTHROPIC_API_KEY is set. */
+  /** Inject a fake model in tests. Default: the real Anthropic client when ANTHROPIC_API_KEY is set, else the built-in assistant (unless AI_BUILTIN=false). */
   llm?: LlmClient | null;
 }
 
@@ -62,7 +63,14 @@ export const createApp = (cfg: AppConfig = getConfig(), deps: AppDeps = {}): Exp
   app.use('/api/stages', createStageRouter());
   app.use('/api/tasks', createTaskRouter());
   app.use('/api/analytics', createAnalyticsRouter());
-  const llm = deps.llm !== undefined ? deps.llm : cfg.ai.apiKey ? new AnthropicLlm(cfg.ai.apiKey) : null;
+  const llm =
+    deps.llm !== undefined
+      ? deps.llm
+      : cfg.ai.provider === 'anthropic' && cfg.ai.apiKey
+        ? new AnthropicLlm(cfg.ai.apiKey)
+        : cfg.ai.provider === 'builtin'
+          ? builtinAssistant
+          : null;
   app.use('/api/ai', createAiRouter(cfg, llm, limiters));
 
   app.use(notFound);
