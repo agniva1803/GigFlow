@@ -1,5 +1,6 @@
 import { body } from 'express-validator';
 
+// bcrypt only uses the first 72 bytes, so a longer password would silently be truncated: refuse it instead.
 export const registerValidator = [
   body('name')
     .isString().withMessage('Name must be a string')
@@ -16,7 +17,7 @@ export const registerValidator = [
   body('password')
     .isString().withMessage('Password must be a string')
     .notEmpty().withMessage('Password is required')
-    .isLength({ min: 6 }).withMessage('Password must be at least 6 characters')
+    .isLength({ min: 8, max: 72 }).withMessage('Password must be between 8 and 72 characters')
     .matches(/^(?=.*[A-Za-z])(?=.*\d)/).withMessage('Password must contain at least one letter and one number'),
 ];
 

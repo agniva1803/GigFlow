@@ -637,7 +637,7 @@ other request just works.
 
 | Method | Endpoint | Auth | Notes |
 |---|---|---|---|
-| POST | `/api/auth/register` | — | Always creates a `sales` account |
+| POST | `/api/auth/register` | — | Always creates a `sales` account. Password 8–72 characters with a letter and a number; a 400 lists each failing field, a duplicate email is a 409 |
 | POST | `/api/auth/login` | — | Rate-limited: 20 attempts / 15 min (`RATE_LIMIT_*` env) |
 | GET | `/api/auth/me` | ✅ | Current user |
 

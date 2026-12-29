@@ -57,6 +57,30 @@ describe('Auth API', () => {
       expect(res.status).toBe(400);
     });
 
+    it('requires at least 8 characters and says so, naming the field', async () => {
+      const short = await request(app).post('/api/auth/register').send({ name: 'Short Pass', email: 'short@example.com', password: 'abcde12' });
+      expect(short.status).toBe(400);
+      const err = short.body.errors.find((e: { path: string }) => e.path === 'password');
+      expect(err.msg).toBe('Password must be between 8 and 72 characters');
+      expect(await User.countDocuments({ email: 'short@example.com' })).toBe(0);
+
+      const ok = await request(app).post('/api/auth/register').send({ name: 'Eight Chars', email: 'eight@example.com', password: 'abcdef12' });
+      expect(ok.status).toBe(201);
+    });
+
+    it('refuses a password over 72 characters instead of letting bcrypt silently truncate it', async () => {
+      const res = await request(app).post('/api/auth/register').send({ name: 'Long Pass', email: 'long@example.com', password: 'a1'.repeat(37) });
+      expect(res.status).toBe(400);
+      const ok = await request(app).post('/api/auth/register').send({ name: 'Max Pass', email: 'max@example.com', password: 'a1'.repeat(36) });
+      expect(ok.status).toBe(201);
+    });
+
+    it('still lets an existing account with a shorter old password sign in', async () => {
+      await User.create({ name: 'Old Timer', email: 'old@example.com', password: 'abc123', role: 'sales' });
+      const res = await request(app).post('/api/auth/login').send({ email: 'old@example.com', password: 'abc123' });
+      expect(res.status).toBe(200);
+    });
+
     it('rejects an invalid email format', async () => {
       const res = await request(app).post('/api/auth/register').send({
         name: 'Bad Email',

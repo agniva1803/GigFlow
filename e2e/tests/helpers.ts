@@ -36,7 +36,7 @@ export const adminToken = async (request: APIRequestContext): Promise<string> =>
 export const signIn = async (page: Page, who: { email: string; password: string }): Promise<void> => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(who.email);
-  await page.getByLabel('Password').fill(who.password);
+  await page.getByLabel('Password', { exact: true }).fill(who.password);
   await page.getByRole('button', { name: 'Sign In' }).click();
   await expect(page).toHaveURL('/');
 };

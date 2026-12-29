@@ -1,21 +1,23 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
+import { Mail } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { authApi } from '../api/auth';
 import { apiErrorMessage } from '../lib/apiError';
 import { useAuthStore } from '../store/authStore';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
+import { PasswordInput } from '../components/ui/PasswordInput';
+import { FormAlert } from '../components/ui/FormAlert';
 
 export const LoginPage = () => {
   const navigate = useNavigate();
   const { setAuth } = useAuthStore();
-  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [form, setForm] = useState({ email: '', password: '' });
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [formError, setFormError] = useState<string | null>(null);
 
   const validate = () => {
     const e: typeof errors = {};
@@ -28,17 +30,19 @@ export const LoginPage = () => {
 
   const handleSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
+    setFormError(null);
     if (!validate()) return;
     setIsLoading(true);
     try {
-      const res = await authApi.login(form);
+      const res = await authApi.login({ ...form, email: form.email.trim() });
       if (res.success && res.data) {
         setAuth(res.data.user, res.data.token);
         toast.success(`Welcome back, ${res.data.user.name}!`);
         navigate('/');
       }
     } catch (err: unknown) {
-      toast.error(apiErrorMessage(err, 'Login failed'));
+      // Shown next to the form (and announced to screen readers), not in a toast that disappears after 3 seconds.
+      setFormError(apiErrorMessage(err, 'Sign-in failed. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -79,35 +83,21 @@ export const LoginPage = () => {
               placeholder="you@example.com"
               leftIcon={<Mail className="w-4 h-4" />}
               value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              onChange={(e) => { setForm({ ...form, email: e.target.value }); setFormError(null); }}
               error={errors.email}
               autoComplete="email"
             />
 
-            <div>
-              <label className="label" htmlFor="password">Password</label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: 'var(--text-muted)' }} />
-                <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  className={`input pl-9 pr-9 ${errors.password ? 'border-red-400' : ''}`}
-                  placeholder="••••••••"
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  autoComplete="current-password"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-              {errors.password && <p className="mt-1.5 text-xs text-red-500">{errors.password}</p>}
-            </div>
+            <PasswordInput
+              label="Password"
+              placeholder="Your password"
+              value={form.password}
+              onChange={(e) => { setForm({ ...form, password: e.target.value }); setFormError(null); }}
+              error={errors.password}
+              autoComplete="current-password"
+            />
+
+            <FormAlert message={formError} />
 
             <Button type="submit" className="w-full" isLoading={isLoading}>
               Sign In
@@ -122,16 +112,6 @@ export const LoginPage = () => {
           </p>
         </div>
 
-        {/* Demo credentials — shown only when explicitly enabled for the public demo deployment */}
-        {import.meta.env.VITE_SHOW_DEMO_CREDENTIALS === 'true' && (
-          <div className="mt-4 card p-4 text-xs" style={{ backgroundColor: 'var(--bg-tertiary)', borderColor: 'var(--border)' }}>
-            <p className="font-semibold mb-2" style={{ color: 'var(--text-secondary)' }}>Demo Credentials</p>
-            <div className="space-y-1" style={{ color: 'var(--text-muted)' }}>
-              <p><span className="font-mono">admin@gigflow.com</span> / <span className="font-mono">admin123</span> (Admin)</p>
-              <p><span className="font-mono">sales@gigflow.com</span> / <span className="font-mono">sales123</span> (Sales)</p>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );
