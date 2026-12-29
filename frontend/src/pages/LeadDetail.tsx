@@ -13,6 +13,7 @@ import { showLeadDeletedToast } from '../components/leads/UndoDeleteToast';
 import { useAuthStore } from '../store/authStore';
 import { canEditLead, canDeleteLead } from '../lib/leadAccess';
 import { LeadTasks } from '../components/tasks/LeadTasks';
+import { ScoreCard } from '../components/scoring/ScoreCard';
 import { useStages } from '../hooks/useStages';
 import { daysSince } from '../lib/stageStyle';
 
@@ -101,22 +102,22 @@ export const LeadDetailPage = () => {
         {/* Main info card */}
         <div className="lg:col-span-2 space-y-6">
           <div className="card p-5 sm:p-6">
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
                 <div className="w-12 h-12 rounded-full bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center text-lg font-bold text-brand-600 dark:text-brand-400 flex-shrink-0">
                   {lead.name[0]?.toUpperCase()}
                 </div>
-                <div>
-                  <h1 className="text-xl font-display font-bold" style={{ color: 'var(--text-primary)' }}>
+                <div className="min-w-0">
+                  <h1 className="text-xl font-display font-bold break-words" style={{ color: 'var(--text-primary)' }}>
                     {lead.name}
                   </h1>
                   <a
                     href={`mailto:${lead.email}`}
-                    className="inline-flex items-center gap-1.5 text-sm hover:underline"
+                    className="inline-flex items-center gap-1.5 text-sm hover:underline max-w-full"
                     style={{ color: 'var(--text-secondary)' }}
                   >
-                    <Mail className="w-3.5 h-3.5" />
-                    {lead.email}
+                    <Mail className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span className="break-all">{lead.email}</span>
                   </a>
                 </div>
               </div>
@@ -136,7 +137,7 @@ export const LeadDetailPage = () => {
               )}
             </div>
 
-            <div className="flex items-center gap-2 mt-4">
+            <div className="flex flex-wrap items-center gap-2 mt-4">
               <StatusBadge status={lead.status} />
               <SourceBadge source={lead.source} />
               {stageOf(lead.status).kind === 'open' && (
@@ -178,6 +179,8 @@ export const LeadDetailPage = () => {
           <LeadTasks leadId={lead._id} canAdd={canModify && !lead.deletedAt} />
         </div>
 
+        <div className="space-y-6">
+        {!lead.deletedAt && <ScoreCard leadId={lead._id} />}
         {/* Activity timeline */}
         <div className="card p-6">
           <div className="flex items-center gap-2 mb-5">
@@ -188,6 +191,7 @@ export const LeadDetailPage = () => {
           </div>
           <ActivityTimeline activity={activity} isLoading={isActivityLoading} />
         </div>
+        </div>
       </div>
 
       <Modal isOpen={isEditOpen} onClose={() => setIsEditOpen(false)} title="Edit Lead">
@@ -196,6 +200,8 @@ export const LeadDetailPage = () => {
           onSuccess={() => {
             setIsEditOpen(false);
             queryClient.invalidateQueries({ queryKey: ['lead', id] });
+            queryClient.invalidateQueries({ queryKey: ['lead-score', id] });
+            queryClient.invalidateQueries({ queryKey: ['analytics'] });
             queryClient.invalidateQueries({ queryKey: ['lead-activity', id] });
           }}
         />

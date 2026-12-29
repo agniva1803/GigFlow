@@ -63,6 +63,8 @@ export const LeadForm = ({ lead, onSuccess }: LeadFormProps) => {
     mutationFn: leadsApi.createLead,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['leads'] });
+      queryClient.invalidateQueries({ queryKey: ['lead-score'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
       queryClient.invalidateQueries({ queryKey: ['lead-stats'] });
       toast.success('Lead created successfully!');
       onSuccess();
@@ -77,6 +79,8 @@ export const LeadForm = ({ lead, onSuccess }: LeadFormProps) => {
       leadsApi.updateLead(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['leads'] });
+      queryClient.invalidateQueries({ queryKey: ['lead-score'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
       queryClient.invalidateQueries({ queryKey: ['lead-stats'] });
       toast.success('Lead updated successfully!');
       onSuccess();
