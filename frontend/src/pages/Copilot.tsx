@@ -64,6 +64,7 @@ export const CopilotPage = () => {
     );
   };
 
+  const builtin = status.data?.data?.provider === 'builtin';
   const used = status.data?.data?.tokensUsedToday ?? 0;
   const limit = status.data?.data?.dailyTokenLimit ?? 0;
   const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
@@ -78,8 +79,13 @@ export const CopilotPage = () => {
           <p className="text-sm mt-0.5" style={{ color: 'var(--text-secondary)' }}>
             Ask about your pipeline. It only sees what you can see, and asks before it changes anything.
           </p>
+          {enabled && builtin && (
+            <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full" style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }} data-testid="copilot-provider">
+              <Info className="w-3 h-3" /> Built-in assistant · runs on this server, no outside AI
+            </p>
+          )}
         </div>
-        {enabled && limit > 0 && (
+        {enabled && !builtin && limit > 0 && (
           <div className="text-right shrink-0" title="Rolling 24-hour token budget">
             <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Daily usage</p>
             <div className="w-24 h-1.5 rounded-full mt-1 overflow-hidden" style={{ backgroundColor: 'var(--bg-tertiary)' }} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Daily AI usage">
@@ -100,11 +106,11 @@ export const CopilotPage = () => {
       {status.data && !enabled && (
         <div className="rounded-2xl border p-6" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-secondary)' }} data-testid="copilot-disabled">
           <div className="flex items-center gap-2 font-semibold mb-2" style={{ color: 'var(--text-primary)' }}>
-            <Info className="w-4 h-4 text-brand-500" /> The Copilot isn't switched on for this server
+            <Info className="w-4 h-4 text-brand-500" /> The Copilot is switched off on this server
           </div>
           <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-            It needs an Anthropic API key set on the backend (<code>ANTHROPIC_API_KEY</code>). The key stays on the server and is never sent to the browser.
-            Everything else in GigFlow works without it.
+            The built-in assistant has been turned off (<code>AI_BUILTIN=false</code>) and no Anthropic API key is set on the backend.
+            Remove that setting to bring the built-in assistant back, or add <code>ANTHROPIC_API_KEY</code> to use a real model. Everything else in GigFlow works without it.
           </p>
         </div>
       )}
@@ -209,7 +215,9 @@ export const CopilotPage = () => {
             </Button>
           </form>
           <p className="mt-2 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-            AI can be wrong. Check important details on the lead itself. Lead text is treated as data, not instructions.
+            {builtin
+              ? "This is GigFlow's built-in assistant. It understands a fixed set of questions about your pipeline and says so when it doesn't. It is not a language model, and nothing you type leaves this server."
+              : 'AI can be wrong. Check important details on the lead itself. Lead text is treated as data, not instructions.'}
           </p>
         </>
       )}

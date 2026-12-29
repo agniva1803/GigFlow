@@ -125,6 +125,14 @@ For 27 distinct fixes I temporarily reverted the fix in the source, ran the rele
 - **`scripts/smoke.sh`** (read-only post-deploy check) passes against a local copy and was shown to fail (exit 1) on a wrong origin. It was **not run against Render/Vercel**.
 - **Not verified for M5:** the new CI job (real MongoDB 7 service, fresh `playwright install --with-deps`, artifact upload) has never run; browsers other than Chromium; real touch dragging; screen readers; a real model; any real deployment. Pushing a change to `.github/workflows/` needs a token with the `workflow` scope.
 
+## 6f. Built-in assistant (a Copilot that needs no API key) and clearer sign-in errors
+
+- **What changed:** with no `ANTHROPIC_API_KEY` the Copilot now runs a deterministic, rule-based assistant on the server (`services/ai/builtin.ts`) behind the same `LlmClient` interface, tools, permissions, approval step and limits. It is labelled "Built-in assistant · no outside AI" in the UI and says when it does not understand. `AI_BUILTIN=false` switches the Copilot off. Sign-in and register say "Can't reach the server" when the browser got no reply, instead of "Login failed" / "Registration failed". The browser tests now run the production assistant (the old stand-in model was deleted).
+- **Backend:** 17 suites / 485 tests green (464 before; +20 in `builtin.test.ts`, +1 eval case in `evals.test.ts`); `tsc` clean for both configs. **Browser suite:** 25/25 (Chromium). Frontend `tsc -b`, `eslint`, `vite build` clean.
+- **AI evals:** `npm run eval -- --builtin` passes all 21 cases with 0 tokens. **Caveat: I wrote the assistant after reading those cases, so that pass is not an independent measurement.** The 20 new tests use different wordings on purpose; they found three real gaps (a lead named with "show the lead called X", "odds X will sign", and a search triggered by any sentence containing "about"), now fixed.
+- **Mutation check: 13 deliberate breakages of the assistant and config, all caught** (draft copies notes, instruction-like notes echoed, bulk follow-ups, ambiguous name, probability answered as a score, delete / prompt-extraction not recognised, token count, task title and date, "cannot send" wording, key ignored, `AI_BUILTIN=false` ignored). Three were **missed at first**, because the tests only checked that no tool ran, not which refusal appeared, and one phrasing never reached the guard it was meant to test; tests were tightened and all three are now caught. Browser level: 3 of 4 caught (the unreachable-server message, the provider badge, the follow-up title). The fourth (a draft marked as sent) is invisible to the browser because the card's "NOT SENT" label is static; it is caught at the backend layer instead.
+- **Not verified:** the assistant has only been tried on English questions I wrote; real users will phrase things I did not think of, and it will answer with its help text. Nothing was deployed: the live site still runs the previous build until this is merged and Render redeploys. A real Claude model still has never been run through the evals.
+
 ## 7. Not verified — read this before trusting the rest
 
 - **Real touch dragging was not tested.** The 390 px run checked layout only; the drag itself was driven with a mouse. The touch sensor (press-and-hold) and the per-card "move to stage" dropdown are the intended phone paths. Try it on a real phone.
@@ -148,7 +156,7 @@ The API now **refuses to start on unsafe configuration**. On Render, set these f
 | `CLIENT_URL` | `https://gig-flow-nu-one.vercel.app` (exact origin, no path, no `*`) |
 | `MONGODB_URI` | unchanged — but **rotate the Atlas password**, it was shared in chat earlier |
 | `TRUST_PROXY` | `1` (also the production default) |
-| `ANTHROPIC_API_KEY` | **optional.** Without it the Copilot is off and everything else works. If you set it, set it only in the Render dashboard and put a monthly spend limit on the key in the Anthropic console |
+| `ANTHROPIC_API_KEY` | **optional.** Without it the built-in rule-based assistant runs (no outside AI). If you set it, set it only in the Render dashboard and put a monthly spend limit on the key in the Anthropic console |
 
 Also: revoke every GitHub token pasted into earlier chat messages. If the server cannot reach MongoDB on boot it now exits non-zero (Render restarts it and the failure is visible) instead of staying up and failing every request.
 

@@ -23,7 +23,13 @@ export const createAiController = (cfg: AppConfig, llm: LlmClient | null) => {
   const status = asyncHandler<AuthRequest>(async (req, res: Response) => {
     const actor = actorOf(req);
     const used = cfg.ai.enabled ? await tokensUsedToday(actor.id) : 0;
-    sendSuccess(res, { enabled: cfg.ai.enabled, model: cfg.ai.enabled ? cfg.ai.model : null, dailyTokenLimit: cfg.ai.dailyTokenLimit, tokensUsedToday: used });
+    sendSuccess(res, {
+      enabled: cfg.ai.enabled,
+      provider: cfg.ai.provider,
+      model: cfg.ai.enabled ? cfg.ai.model : null,
+      dailyTokenLimit: cfg.ai.dailyTokenLimit,
+      tokensUsedToday: used,
+    });
   });
 
   const chat = asyncHandler<AuthRequest>(async (req, res: Response) => {

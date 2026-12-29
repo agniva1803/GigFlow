@@ -25,6 +25,25 @@ test.describe('authentication and roles', () => {
     await expect(page.locator('p.text-red-500')).toBeVisible();
   });
 
+  test('when the server cannot be reached, sign-in and registration say so instead of a vague "failed"', async ({ page }) => {
+    await page.route('**/api/auth/**', (route) => route.abort('connectionrefused'));
+    await page.goto('/login');
+    await page.getByLabel('Email').fill(`${uniq('offline')}@example.com`);
+    await page.getByLabel('Password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    await expect(page.getByText("Can't reach the server")).toBeVisible();
+    await expect(page.getByText('Login failed')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/login/);
+
+    await page.goto('/register');
+    await page.getByLabel('Full Name').fill('Offline User');
+    await page.getByLabel('Email').fill(`${uniq('offline')}@example.com`);
+    await page.getByLabel('Password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Create Account' }).click();
+    await expect(page.getByText("Can't reach the server")).toBeVisible();
+    await expect(page.getByText('Registration failed')).toHaveCount(0);
+  });
+
   test('a wrong password shows one generic error and stays on the login page', async ({ page, request }) => {
     const rep = await newRep(request);
     await page.goto('/login');

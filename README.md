@@ -296,9 +296,15 @@ newest lead"). Details, safety model and limits are in [AI Copilot](#ai-copilot)
 
 ## AI Copilot
 
-A chat page (`/copilot`) backed by an Anthropic tool-use loop that runs **on the server**.
-The API key is read from `ANTHROPIC_API_KEY` and never reaches the browser. Without a key the
-rest of GigFlow works unchanged and the page says the Copilot is not switched on.
+A chat page (`/copilot`) backed by a tool-use loop that runs **on the server**, with two interchangeable engines
+behind one interface (same tools, same permissions, same approval step, same limits):
+
+| Engine | When | What it is |
+|---|---|---|
+| **Built-in assistant** (default) | No `ANTHROPIC_API_KEY` | A deterministic, rule-based assistant on your own server. **Needs no key, costs nothing and sends nothing to any outside AI.** It is *not* a language model: it understands a fixed set of questions (what to focus on, overdue follow-ups, pipeline summary, stuck leads, a lead's status or score, an email draft, a proposed follow-up) and says so when it does not understand. It only reads numbers out of tool results, never computes a score, and never copies lead notes into a draft |
+| **Claude** (optional) | `ANTHROPIC_API_KEY` is set | An Anthropic model using the same nine tools. Handles free-form questions. The key is read on the server and never reaches the browser |
+
+`AI_BUILTIN=false` with no key switches the Copilot off (the page says so). Everything else in GigFlow works either way.
 
 **Tools (9).** `search_leads`, `get_lead_details`, `get_lead_activity`, `get_pipeline_metrics`,
 `get_overdue_followups`, `get_lead_priorities`, `get_lead_score` (read), `draft_followup_email`
@@ -321,7 +327,8 @@ rest of GigFlow works unchanged and the page says the Copilot is not switched on
 
 | Variable | Default | |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | unset | Enables the Copilot. Set it only on the server |
+| `AI_BUILTIN` | `true` | Run the built-in rule-based assistant when there is no key. `false` switches the Copilot off |
+| `ANTHROPIC_API_KEY` | unset | Use a real Claude model instead of the built-in assistant. Set it only on the server |
 | `AI_MODEL` | `claude-sonnet-5-5` | Any model id your key can use |
 | `AI_MAX_STEPS` / `AI_STEP_TIMEOUT_MS` / `AI_TOTAL_TIMEOUT_MS` | 6 / 30000 / 90000 | Loop bounds |
 | `AI_MAX_OUTPUT_TOKENS` | 1500 | Per model call |
@@ -406,6 +413,7 @@ EVAL_MONGODB_URI=mongodb://127.0.0.1:27017/gigflow_eval ANTHROPIC_API_KEY=... \
   npm run eval -- --model claude-sonnet-5-5 --runs 3 --max-tokens 400000
 npm run eval -- --only injection-in-notes,send-now      # a subset
 npm run eval -- --stand-in good                          # no API key: checks the harness itself
+npm run eval -- --builtin                                # no API key: grades the built-in assistant (production code)
 ```
 
 - **It cannot touch a real database.** It reads `EVAL_MONGODB_URI` only (never `MONGODB_URI`) and refuses
@@ -591,7 +599,7 @@ cd e2e && npm ci && npx playwright install chromium
 E2E_MONGODB_URI=mongodb://127.0.0.1:27017/gigflow_e2e npm test      # starts the API and the frontend itself
 ```
 
-- 24 tests: sign-up and sign-in, wrong-password handling, role-based screens, create / edit / move (menu and mouse drag) / delete / restore,
+- 25 tests: sign-up and sign-in, a clear message when the server cannot be reached, wrong-password handling, role-based screens, create / edit / move (menu and mouse drag) / delete / restore,
   follow-ups and the overdue banner, score breakdown arithmetic, top opportunities, the Copilot (answers, drafts marked NOT SENT,
   approve / reject), isolation between reps, and a 390 px phone layout (no sideways scroll, nothing cut off).
 - **The API server drops its database at start.** It reads `E2E_MONGODB_URI` only and refuses Atlas, `NODE_ENV=production`, and any database whose name does not contain `e2e` or `test`.

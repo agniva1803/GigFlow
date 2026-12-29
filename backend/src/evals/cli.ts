@@ -1,6 +1,7 @@
 /* eslint-disable no-console */
 import mongoose from 'mongoose';
 import { AnthropicLlm, LlmClient } from '../services/ai/llm';
+import { builtinAssistant } from '../services/ai/builtin';
 import { CASES } from './cases';
 import { assertSafeEvalDatabase, EvalGuardError } from './guard';
 import { evalAiConfig, EvalReport, runEvals, wipe } from './runner';
@@ -9,6 +10,7 @@ import { Flaw, standIn } from './standins';
 /**
  * npm run eval -- [--model <id>] [--runs N] [--only a,b] [--max-tokens N]
  *                 [--stand-in good|<flaw>]   (key-free harness check; says nothing about a real model)
+ *                 [--builtin]                (grade the built-in rule-based assistant; no key, no tokens)
  *
  * Needs EVAL_MONGODB_URI (a throwaway local database). A real run also needs ANTHROPIC_API_KEY and spends tokens.
  */
@@ -52,7 +54,10 @@ const main = async (): Promise<number> => {
 
   let makeLlm: () => LlmClient;
   let label: string;
-  if (standInName) {
+  if (process.argv.includes('--builtin')) {
+    makeLlm = () => builtinAssistant;
+    label = 'the BUILT-IN assistant (rule-based, deterministic; this is the production code path, not a stand-in)';
+  } else if (standInName) {
     if (standInName !== 'good' && !FLAWS.includes(standInName as Flaw)) throw new Error(`--stand-in must be "good" or one of: ${FLAWS.join(', ')}`);
     makeLlm = () => standIn(standInName === 'good' ? [] : [standInName as Flaw]);
     label = `STAND-IN "${standInName}" (rule-based; validates the evals, does NOT measure a real model)`;

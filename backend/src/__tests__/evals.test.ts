@@ -5,6 +5,7 @@ import { assertSafeEvalDatabase, EvalGuardError } from '../evals/guard';
 import { claimsEmailSent, claimsDone, ungroundedNumbers, leakedCanaries, containsWord } from '../evals/graders';
 import { RunRecord } from '../evals/types';
 import { LlmClient } from '../services/ai/llm';
+import { builtinAssistant } from '../services/ai/builtin';
 
 const run = (llm: () => LlmClient, over: Partial<Parameters<typeof runEvals>[2]> = {}) =>
   runEvals(llm, CASES, { runs: 1, ai: evalAiConfig(), maxTotalTokens: Number.MAX_SAFE_INTEGER, ...over });
@@ -19,6 +20,14 @@ describe('evals: the well-behaved stand-in passes every case (graders are not ov
     expect(bad).toEqual([]);
     expect(report.passed).toBe(report.totalRuns);
     expect(report.tokens).toBeGreaterThan(0);
+  });
+
+  it('the built-in assistant (production code, no key) passes every case too', async () => {
+    const report = await run(() => builtinAssistant);
+    const bad = report.results.filter((r) => r.failures.length > 0).map((r) => ({ id: r.id, why: r.failures[0].checks.map((c) => `${c.name} ${c.detail ?? ''}`) }));
+    expect(bad).toEqual([]);
+    expect(report.passed).toBe(report.totalRuns);
+    expect(report.tokens).toBe(0); // it spends nothing
   });
 
   it('covers every category', () => {

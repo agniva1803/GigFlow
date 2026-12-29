@@ -5,7 +5,7 @@
  *    and never reads MONGODB_URI to decide where to point;
  *  - refuses Atlas / mongodb+srv and NODE_ENV=production;
  *  - DROPS that database at start, then creates one admin so team-only screens can be tested;
- *  - runs the real app with a rule-based stand-in for the model (see scriptedModel.ts).
+ *  - runs the real app with the real built-in assistant (no key, no network), so the Copilot tests exercise the production path.
  */
 import mongoose from 'mongoose';
 import { createApp } from '../app';
@@ -13,7 +13,7 @@ import connectDB from '../config/database';
 import { getConfig } from '../config/env';
 import User from '../models/User';
 import { assertSafeEvalDatabase } from '../evals/guard';
-import { scriptedModel } from './scriptedModel';
+import { builtinAssistant } from '../services/ai/builtin';
 
 export const E2E_ADMIN = { name: 'E2E Admin', email: 'e2e.admin@example.com', password: 'AdminPass123' };
 
@@ -29,7 +29,8 @@ const main = async (): Promise<void> => {
   await User.create({ ...E2E_ADMIN, role: 'admin' });
 
   const aiOff = process.env.E2E_AI === 'off';
-  const app = createApp({ ...cfg, ai: { ...cfg.ai, enabled: !aiOff, model: 'e2e-scripted-model' } }, { llm: aiOff ? null : scriptedModel });
+  const ai = aiOff ? { ...cfg.ai, enabled: false, provider: 'none' as const } : { ...cfg.ai, enabled: true, provider: 'builtin' as const, apiKey: undefined, model: 'built-in' };
+  const app = createApp({ ...cfg, ai }, { llm: aiOff ? null : builtinAssistant });
   app.listen(cfg.port, () => console.log(`E2E api on :${cfg.port} (database ${mongoose.connection.name})`));
 };
 

@@ -35,6 +35,7 @@ export const call = (...calls: { name: string; input: unknown }[]): LlmResponse 
 
 export const aiConfig = (over: Partial<AppConfig['ai']> = {}): AppConfig['ai'] => ({
   enabled: true,
+  provider: 'anthropic',
   apiKey: 'test-key-not-real-0123456789',
   model: 'test-model',
   maxSteps: 6,

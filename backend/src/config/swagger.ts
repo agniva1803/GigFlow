@@ -317,7 +317,7 @@ const definition = {
       get: { tags: ['Analytics'], summary: 'Per-person results (admin)', responses: { '200': { description: 'Team rows' }, '403': { description: 'Admin only' } } },
     },
     '/ai/status': {
-      get: { tags: ['AI Copilot'], summary: 'Is the Copilot configured, and how much of your daily token budget is used', responses: { '200': { description: 'enabled, model, dailyTokenLimit, tokensUsedToday' } } },
+      get: { tags: ['AI Copilot'], summary: 'Is the Copilot on, which engine runs it (built-in rule-based assistant, Claude, or none), and how much of your daily token budget is used', responses: { '200': { description: 'enabled, provider (builtin | anthropic | none), model, dailyTokenLimit, tokensUsedToday' } } },
     },
     '/ai/chat': {
       post: {

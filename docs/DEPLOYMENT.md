@@ -14,7 +14,8 @@ Nothing here has been verified against your live deployment from the build envir
 | `JWT_SECRET` | New random value of at least 32 characters (`openssl rand -hex 48`) | The API refuses to start. Rotating it signs everyone out |
 | `CLIENT_URL` | Exactly the Vercel origin, e.g. `https://gig-flow-nu-one.vercel.app`: no path, no trailing slash, never `*` | Browsers see CORS errors and the app shows "Network Error" |
 | `TRUST_PROXY` | `1` | Rate limits see Render's proxy as one client |
-| `ANTHROPIC_API_KEY` | Optional. Add it by hand in the dashboard, never in the repo | Without it the Copilot page says it is not switched on. Everything else works |
+| `ANTHROPIC_API_KEY` | Optional. Add it by hand in the dashboard, never in the repo | Without it the Copilot uses the built-in rule-based assistant (no outside AI). Everything else works |
+| `AI_BUILTIN` | Optional. Leave unset (on). `false` switches the Copilot off when there is no key | |
 
 Build `npm install && npm run build`, start `npm start`. `@types/*` packages are in `dependencies` on purpose: Render skips devDependencies and `tsc` needs them.
 
@@ -54,7 +55,8 @@ register, create a lead, drag it to another column, add a follow-up, open the le
 | "Network Error" in the browser | `CLIENT_URL` does not exactly equal the page's origin, or `VITE_API_URL` is wrong | Browser console and `smoke.sh` CORS lines |
 | Everyone gets 401 right after a deploy | `JWT_SECRET` changed | Sign in again |
 | 429 "too many requests" for a whole office | `TRUST_PROXY` not set, so everyone shares one IP | `TRUST_PROXY=1` |
-| Copilot says it is not switched on | No `ANTHROPIC_API_KEY` | Expected until you add one |
+| Copilot says it is switched off | `AI_BUILTIN=false` and no `ANTHROPIC_API_KEY` | Remove `AI_BUILTIN` (or set it to `true`) |
+| Sign-in or register says "Can't reach the server" | The browser got no answer: the API is asleep (free tier, up to a minute), the API address in `VITE_API_URL` is wrong, or `CLIENT_URL` does not match the page's address so the browser blocked the call | Open `<api>/health`; compare `VITE_API_URL` (rebuild Vercel after changing it) and `CLIENT_URL`. Open the site by its main address, never a one-off deployment address |
 | Copilot returns 429 | Per-user token budget or rate limit (default 200,000 tokens per 24 h) | `AI_DAILY_TOKEN_LIMIT`, `AI_RATE_LIMIT_MAX` |
 
 ## 4. Observability: what exists and what was decided against
