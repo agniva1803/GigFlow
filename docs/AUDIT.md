@@ -89,6 +89,17 @@ For 27 distinct fixes I temporarily reverted the fix in the source, ran the rele
 - Frontend: `tsc -b`, `eslint`, `vite build` clean; `npm audit --omit=dev` → 0 vulnerabilities (after adding `@dnd-kit/core`).
 - End-to-end (headless Chromium against the real compiled backend + Vite dev server, FerretDB, seeded demo data): 16/16 checks — mouse drag between columns persisted; dropdown move; follow-up create/complete; overdue and today tabs; stage add/reorder; in-use stage delete refused with a message; no horizontal page scroll at 390 px; dark mode rendered. The one browser console error was the expected 409. Screenshots in `docs/images` come from this run.
 
+## 6c. Milestone 3 verification (AI Copilot)
+
+- Backend: 13 suites / 346 tests green on FerretDB with production Mongoose options (AI: 69 tests; the 277 earlier tests plus docs-vs-routes now also cover `/ai/*`).
+- **25 mutation checks of the AI defences; 24 caught.** Covered: untrusted-envelope escaping, per-string and overall size caps, visibility check, trashed-lead hiding, future-date check, pending cap, approval scoped to the user, expiry, status-gated claim, unique-index guard, permission re-check at approval, reject scoping, `maxSteps`, deadline, per-step tool cap, budget check, strict chat body, strict history turns, alternation, must-end-with-assistant, unauthenticated routes, per-user rate limit, strict tool input.
+- The 1 surviving mutation is equivalent: dropping `taskAccess.canCreate` from the *propose* tool changes nothing today, because `canCreate` is `!deleted && canEdit` and `canEdit` equals `canView` for live leads, which is checked first. It is kept as defence in depth in case the policies diverge, and the approval step re-checks permissions anyway.
+- The first mutation pass missed 6, and each was a real gap: no test for a lead reassigned between propose and approve, for non-alternating history, for extra keys on a history turn, for an oversized tool result, for strictness of the write tool on a *real* lead, or for the unique index (deterministic test added). One mutant was a no-op I wrote; it was replaced with a real one.
+- **A real race was found by a test:** three simultaneous approvals produced two tasks on FerretDB. Fixed with a unique sparse index on `Task.sourceAction` (second guard beside the atomic claim); the test now passes repeatedly.
+- Frontend: `tsc -b`, `eslint`, `vite build` clean; `npm audit --omit=dev` → 0 for both apps.
+- Browser (headless Chromium, real compiled-from-source backend, scripted model): 12/12 checks plus the disabled state — answer with tool chip, email draft marked NOT SENT with a `mailto:` link, no task created by a proposal, approve creates exactly one, reject creates none, an undecided proposal is recovered after reload, a second turn is accepted with history, a lead named `<img … onerror=…>` rendered as inert text (no element, no script, no dialog), no horizontal scroll at 390 px, no JS errors. This run found one UI bug (a recovered card vanished on approval before confirming); fixed.
+- **Not verified for M3:** the real Anthropic API (the SDK adapter, tool choice and answer quality are untested — no key), streaming (not implemented), screen readers, real phones.
+
 ## 7. Not verified — read this before trusting the rest
 
 - **Real touch dragging was not tested.** The 390 px run checked layout only; the drag itself was driven with a mouse. The touch sensor (press-and-hold) and the per-card "move to stage" dropdown are the intended phone paths. Try it on a real phone.
@@ -112,6 +123,7 @@ The API now **refuses to start on unsafe configuration**. On Render, set these f
 | `CLIENT_URL` | `https://gig-flow-nu-one.vercel.app` (exact origin, no path, no `*`) |
 | `MONGODB_URI` | unchanged — but **rotate the Atlas password**, it was shared in chat earlier |
 | `TRUST_PROXY` | `1` (also the production default) |
+| `ANTHROPIC_API_KEY` | **optional.** Without it the Copilot is off and everything else works. If you set it, set it only in the Render dashboard and put a monthly spend limit on the key in the Anthropic console |
 
 Also: revoke every GitHub token pasted into earlier chat messages. If the server cannot reach MongoDB on boot it now exits non-zero (Render restarts it and the failure is visible) instead of staying up and failing every request.
 

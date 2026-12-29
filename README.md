@@ -28,6 +28,7 @@ an auditable activity trail, and CSV import/export — built and deployed end to
 - [Screenshots](#screenshots)
 - [Architecture](#architecture)
 - [Feature breakdown](#feature-breakdown)
+- [AI Copilot](#ai-copilot)
 - [Tech stack](#tech-stack)
 - [Project structure](#project-structure)
 - [Local setup](#local-setup)
@@ -120,6 +121,19 @@ Captured from the running app against local demo data (`npm run seed`), headless
 </tr>
 </table>
 
+**AI Copilot** — asks about your pipeline; drafts are never sent, actions need your approval
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/copilot-draft.png" alt="Copilot email draft marked NOT SENT" width="100%"/></td>
+<td width="50%"><img src="docs/images/copilot-proposal.png" alt="Copilot proposal waiting for approval" width="100%"/></td>
+</tr>
+</table>
+
+_The model in these screenshots is a scripted stand-in (see [AI Copilot](#ai-copilot) → "What was and was not tested")._
+
+---
+
 ## Architecture
 
 <img src="docs/images/architecture.svg" alt="GigFlow architecture diagram" width="100%"/>
@@ -204,6 +218,10 @@ readable timeline entries instead of one vague "lead updated" line. No-op update
   ("how many ever reached Qualified"). Win rate = won ÷ (won + lost) and shows "—" until
   something is closed. Capped at 20,000 leads per request (the response says if truncated).
 
+### AI Copilot
+Ask questions in plain language ("which follow-ups are overdue?", "draft a follow-up to my
+newest lead"). Details, safety model and limits are in [AI Copilot](#ai-copilot) below.
+
 ### Activity audit trail
 - Every create, update, delete and restore writes to an `Activity` collection with the
   actor, the action, and — for updates — the specific field, the before value, and
@@ -254,6 +272,59 @@ readable timeline entries instead of one vague "lead updated" line. No-op update
   cannot run as a spreadsheet formula, and the export is capped at 5,000 rows
   (`X-Export-Truncated: true` when it is cut).
 
+## AI Copilot
+
+A chat page (`/copilot`) backed by an Anthropic tool-use loop that runs **on the server**.
+The API key is read from `ANTHROPIC_API_KEY` and never reaches the browser. Without a key the
+rest of GigFlow works unchanged and the page says the Copilot is not switched on.
+
+**Tools (7).** `search_leads`, `get_lead_details`, `get_lead_activity`, `get_pipeline_metrics`,
+`get_overdue_followups` (read), `draft_followup_email` (shows a draft), and
+`create_followup_task` (proposes). There is no tool that sends email, edits a lead or deletes anything.
+
+**Safety model**
+
+| Risk | Defence | Where |
+|---|---|---|
+| Model sees data you may not | The acting user comes from your login, never from model arguments. Tools call the same `leadAccess` / `taskAccess` policies as the REST API. A lead you cannot see looks exactly like one that does not exist; trashed leads are invisible to the AI | `services/ai/tools.ts` |
+| Prompt injection via lead text | Lead names, notes and task titles are attacker-controllable, so they are returned only inside an `<untrusted_data>` JSON envelope (`<`, `>`, `&` escaped, strings and total size capped). The system prompt says to treat it as data | `services/ai/untrusted.ts`, `agent.ts` |
+| Forged tool output | Client history is plain-text `user`/`assistant` turns only, strictly alternating, strict schema; tool results cannot be supplied by the client | `schemas/aiChat.ts` |
+| Model does something harmful | Structural: the only write tool creates a `PendingAction`; a human approves it in the UI. The approval summary is composed by the server from validated values, not by the model | `actions.ts` |
+| Double or cross-user approval | Only the user it was proposed to can approve (others get 404); the claim is an atomic `findOneAndUpdate`; a unique `Task.sourceAction` index is a second guard; permissions are re-checked at approval (a lead trashed or reassigned in between fails) | `actions.ts`, `models/Task.ts` |
+| Runaway loop or cost | Max steps (default 6), 4 tool calls per step, per-call and total timeouts, output-token cap, per-user rate limit, rolling-24h per-user token budget (429 when spent) | `agent.ts`, `usage.ts` |
+| Invalid tool input | Strict zod schema per tool (unknown fields rejected); failures come back to the model as error results, never as crashes | `tools.ts` |
+| Observability without leaking | One usage row and one structured `[ai]` log line per request: tokens, steps, tools, duration, outcome, optional cost. No message or lead text is stored | `usage.ts` |
+
+**Configuration** (all optional; see `backend/.env.example`)
+
+| Variable | Default | |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | unset | Enables the Copilot. Set it only on the server |
+| `AI_MODEL` | `claude-sonnet-5-5` | Any model id your key can use |
+| `AI_MAX_STEPS` / `AI_STEP_TIMEOUT_MS` / `AI_TOTAL_TIMEOUT_MS` | 6 / 30000 / 90000 | Loop bounds |
+| `AI_MAX_OUTPUT_TOKENS` | 1500 | Per model call |
+| `AI_DAILY_TOKEN_LIMIT` | 200000 | Per user, rolling 24 h |
+| `AI_RATE_LIMIT_MAX` | 20 | Chat requests per user per 10 minutes |
+| `AI_PRICE_INPUT_PER_MTOK` / `AI_PRICE_OUTPUT_PER_MTOK` | unset | USD per million tokens, for the cost estimate. Not hard-coded because prices change |
+
+**What was and was not tested**
+- All Copilot behaviour is tested against a **scripted fake model** (`__tests__/aiHelpers.ts`), including
+  injection payloads in lead text, forged history, cross-user approval, simultaneous approvals,
+  expiry, loop and timeout limits, budgets and rate limits (69 tests; 25 mutation checks of the defences, see docs/AUDIT.md).
+- **It has not been run against the real Anthropic API** (no key was available). The SDK adapter
+  (`services/ai/llm.ts`) is thin, but the first real run may need small adjustments, and model
+  behaviour (tool choice, answer quality) is unmeasured. Evals are planned for M4.
+- The screenshots use the scripted model, so the answers shown are not real model output.
+
+**Limits, stated plainly**
+- Prompt-injection defences **reduce** risk; they do not make it zero. The guarantee comes from
+  the structure: the model cannot send, edit or delete, and its one write needs your click.
+- The daily budget is checked before a request starts, so one in-flight request can overshoot it.
+- Conversation history lives in the browser tab only; nothing is stored server-side, and a
+  reload starts a fresh conversation (undecided proposals are recovered).
+- A draft email is model-written text. It is shown, never sent; you review it and send it yourself.
+- Proposals expire after 30 minutes, and at most 10 can wait at once per user.
+
 ## Tech stack
 
 | Layer | Technology | Why |
@@ -268,6 +339,7 @@ readable timeline entries instead of one vague "lead updated" line. No-op update
 | Database | MongoDB + Mongoose | Schema-level validation, indexes on the fields the dashboard actually filters/sorts by |
 | Auth | jsonwebtoken, bcryptjs | |
 | Security | helmet, express-rate-limit | Security headers + abuse mitigation on auth and bulk-import routes |
+| AI | `@anthropic-ai/sdk` (server-side only) | Tool-use loop with strict zod-validated tools; the key never reaches the browser |
 | Email | nodemailer | Swappable transport; logs instead of sending when unconfigured |
 | API docs | swagger-ui-express (hand-written OpenAPI 3 spec) | Live, interactive docs served at `/api-docs` |
 | Testing | Jest, Supertest, mongodb-memory-server | Tests run against a real in-memory MongoDB, not a mocked query builder |
@@ -281,15 +353,15 @@ GigFlow/
 ├── .github/workflows/ci.yml        # typecheck + lint + Jest + build, both apps
 ├── backend/
 │   ├── src/
-│   │   ├── __tests__/              # 12 suites incl. stages, tasks, analytics, swagger (docs vs routes)
+│   │   ├── __tests__/              # 13 suites incl. stages, tasks, analytics, ai, swagger (docs vs routes)
 │   │   ├── config/                 # env validation (zod), database connection, swagger spec
-│   │   ├── controllers/            # auth, lead, stage, task, analytics
+│   │   ├── controllers/            # auth, lead, stage, task, analytics, ai
 │   │   ├── middleware/             # auth (JWT + live user check), rate limiter, validation, error handler
-│   │   ├── models/                 # User, Lead, Activity, Stage, Task (Mongoose schemas)
+│   │   ├── models/                 # User, Lead, Activity, Stage, Task, PendingAction, AiUsage
 │   │   ├── policies/               # leadAccess, taskAccess — the permission modules
 │   │   ├── routes/                 # Express router factories per resource
 │   │   ├── schemas/                # zod query-string schemas
-│   │   ├── services/               # lead notifications, stages, analytics
+│   │   ├── services/               # lead notifications, stages, analytics, tasks, ai/ (llm, tools, agent, actions, usage, untrusted)
 │   │   ├── types/                  # shared TypeScript interfaces
 │   │   ├── utils/                  # JWT, errors, CSV/escaping helpers, activity logger, email, seed CLI + guard
 │   │   └── validators/             # express-validator chains
@@ -304,10 +376,11 @@ GigFlow/
 │   │   │   ├── analytics/            # team table
 │   │   │   ├── leads/                # table, form, filters, activity timeline, bulk import
 │   │   │   ├── pipeline/             # Kanban board (@dnd-kit)
+│   │   │   ├── copilot/              # email draft card, approval card
 │   │   │   ├── tasks/                # follow-up item, add form, per-lead list
 │   │   │   └── ui/                    # Button, Input, Select, Badge, Modal, Skeleton
 │   │   ├── hooks/ lib/             # useStages, useTaskActions; stage colours, dates, UI access mirror
-│   │   ├── pages/                  # Login, Register, Dashboard, Leads, LeadDetail, Tasks, Trash, PipelineSettings
+│   │   ├── pages/                  # Login, Register, Dashboard, Leads, LeadDetail, Tasks, Trash, PipelineSettings, Copilot
 │   │   └── store/                  # Zustand: auth, theme
 │   ├── public/assets/               # logo-mark.svg, logo-lockup.svg
 │   └── Dockerfile
@@ -475,6 +548,16 @@ other request just works.
 | PUT / DELETE | `/api/tasks/:id` | creator / assignee (lead editor) / admin | |
 | POST | `/api/tasks/:id/complete`, `/reopen` | same | Audited |
 
+### AI Copilot
+
+| Method | Endpoint | Role | Notes |
+|---|---|---|---|
+| GET | `/api/ai/status` | any | `enabled`, model, your daily token budget and usage |
+| POST | `/api/ai/chat` | any | `{ message, history }` (plain-text history). Rate-limited per user; 503 if not configured; 429 over budget |
+| GET | `/api/ai/actions/pending` | any | Your own unexpired proposals |
+| POST | `/api/ai/actions/:id/approve` | the user it was proposed to | Re-checks permissions, creates the follow-up as you. 404 for anyone else, 409 if decided, 410 if expired |
+| POST | `/api/ai/actions/:id/reject` | same | |
+
 ### Analytics
 
 | Method | Endpoint | Role | Notes |
@@ -518,7 +601,16 @@ Task   (follow-up)
 ├─ lead → Lead, title (≤ 200), notes (≤ 500), dueAt
 ├─ assignedTo → User, createdBy → User
 ├─ completedAt, completedBy
-└─ indexes: (assignedTo, completedAt, dueAt), (lead, dueAt)
+├─ sourceAction → PendingAction  (set when an AI proposal created it; unique, so one approval = one task)
+└─ indexes: (assignedTo, completedAt, dueAt), (lead, dueAt), (sourceAction, unique sparse)
+
+PendingAction   (an AI proposal waiting for a human)
+├─ user → User, tool, input (validated), summary (written by the server, not the model)
+├─ status: pending | approved | rejected | failed, expiresAt (30 min), resultId
+└─ index: (user, status, createdAt)
+
+AiUsage   (one row per Copilot request; no prompt or lead text is stored)
+└─ user, llmModel, inputTokens, outputTokens, steps, tools[], costUsd?, durationMs, outcome
 ```
 
 ## Security notes
@@ -540,6 +632,8 @@ The full audit, with a regression test named for every fix, is in
 - **Rate limiting is tiered and proxy-aware:** auth 20/15 min, bulk import 10/hour,
   everything else 300/15 min; `TRUST_PROXY` makes the limiter see real client IPs behind
   Render/nginx.
+- **The AI Copilot is permission-scoped and cannot act on its own** — see
+  [AI Copilot](#ai-copilot) for the full model and what it does *not* guarantee.
 - **Demo seeding is CLI-only and guarded** — there is no database-wiping HTTP route.
 - **Known gap:** the JWT is stored in `localStorage`. There is no XSS sink in the code
   today, but an HttpOnly-cookie design is the stronger option and is tracked as an open
