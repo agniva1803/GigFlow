@@ -8,6 +8,8 @@ import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
 import { useStages } from '../../hooks/useStages';
+import { useAssignees } from '../../hooks/useAssignees';
+import { useAuthStore } from '../../store/authStore';
 
 interface LeadFormProps {
   lead?: Lead;
@@ -43,6 +45,20 @@ export const LeadForm = ({ lead, onSuccess }: LeadFormProps) => {
   });
 
   const [errors, setErrors] = useState<FormErrors>({});
+
+  // Assignee picker. The server decides who is eligible (GET /users); it is the authority, this only shows the choice.
+  const { assignees, isLoading: assigneesLoading, isError: assigneesError } = useAssignees();
+  const me = useAuthStore((s) => s.user);
+  const currentAssignee = lead?.assignedTo && typeof lead.assignedTo === 'object' ? lead.assignedTo : null;
+  const originalAssigneeId = currentAssignee?._id ?? (typeof lead?.assignedTo === 'string' ? lead.assignedTo : '');
+  const [assigneeId, setAssigneeId] = useState<string>(originalAssigneeId);
+  const assigneeOptions = assignees.map((a) => ({ value: a._id, label: a._id === me?.id ? `${a.name} (you)` : a.name }));
+  // Keep the current assignee visible even when they are not in the eligible list (e.g. a rep editing a lead an admin assigned to a colleague).
+  if (originalAssigneeId && !assigneeOptions.some((o) => o.value === originalAssigneeId)) {
+    assigneeOptions.push({ value: originalAssigneeId, label: currentAssignee?.name ?? 'Current assignee' });
+  }
+  // A sales user cannot hand a colleague's lead back, so don't offer a change the server would refuse.
+  const assigneeLocked = !!originalAssigneeId && me?.role !== 'admin' && originalAssigneeId !== me?.id;
 
   const validate = (): boolean => {
     const newErrors: FormErrors = {};
@@ -96,7 +112,10 @@ export const LeadForm = ({ lead, onSuccess }: LeadFormProps) => {
 
     // An untouched status on a new lead is omitted so the server applies the first open stage.
     const { status, ...rest } = form;
-    const payload = status ? form : rest;
+    const base = status ? form : rest;
+    // assignedTo is only sent when it changed (or is set on a new lead), so saving other fields never re-triggers an assignment.
+    const payload: Partial<CreateLeadData> = { ...base };
+    if (assigneeId !== originalAssigneeId) payload.assignedTo = assigneeId || null;
     if (isEditing && lead) {
       updateMutation.mutate({ id: lead._id, data: payload });
     } else {
@@ -144,8 +163,27 @@ export const LeadForm = ({ lead, onSuccess }: LeadFormProps) => {
       </div>
 
       <div>
-        <label className="label">Notes (optional)</label>
+        <Select
+          label="Assigned to"
+          value={assigneeId}
+          onChange={(e) => setAssigneeId(e.target.value)}
+          options={assigneeOptions}
+          placeholder={assigneesLoading ? 'Loading people…' : 'Unassigned'}
+          disabled={assigneeLocked}
+          data-testid="assignee-select"
+        />
+        {assigneeLocked && (
+          <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>Only an admin can change who this lead is assigned to.</p>
+        )}
+        {assigneesError && (
+          <p className="text-xs mt-1 text-red-500" role="alert">Couldn't load the list of people. You can still save; the assignee won't change.</p>
+        )}
+      </div>
+
+      <div>
+        <label className="label" htmlFor="lead-notes">Notes (optional)</label>
         <textarea
+          id="lead-notes"
           className="input resize-none"
           rows={3}
           placeholder="Any additional notes..."

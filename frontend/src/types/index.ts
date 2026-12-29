@@ -64,12 +64,22 @@ export interface LeadStats {
   bySource: Record<LeadSource, number>;
 }
 
+/** A person a lead can be assigned to (GET /api/users). */
+export interface Assignee {
+  _id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+}
+
 export interface CreateLeadData {
   name: string;
   email: string;
   status: LeadStatus;
   source: LeadSource;
   notes?: string;
+  /** User id to assign to, or null to unassign. Omit to leave unchanged. */
+  assignedTo?: string | null;
 }
 
 export type UpdateLeadData = Partial<CreateLeadData>;
