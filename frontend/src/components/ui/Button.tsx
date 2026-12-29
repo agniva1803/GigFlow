@@ -15,7 +15,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     const variants = {
       primary: 'bg-brand-700 hover:bg-brand-800 text-white focus:ring-brand-500',
       secondary: 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 focus:ring-slate-400',
-      danger: 'bg-red-500 hover:bg-red-600 text-white focus:ring-red-400',
+      danger: 'bg-red-700 hover:bg-red-800 text-white focus:ring-red-400',
       ghost: 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 focus:ring-slate-400',
     };
 

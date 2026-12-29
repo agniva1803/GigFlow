@@ -164,6 +164,27 @@ const definition = {
         },
       },
     },
+    '/sample-data': {
+      get: {
+        tags: ['Sample data'],
+        summary: 'Is sample data enabled on this server, and how many sample leads does the caller have?',
+        responses: { '200': { description: '{ enabled, loaded }' }, '401': { description: 'Not authenticated' } },
+      },
+      post: {
+        tags: ['Sample data'],
+        summary: 'Load an example pipeline (leads, follow-ups, history) into the caller\'s own workspace',
+        responses: {
+          '201': { description: 'Counts of what was created' },
+          '404': { description: 'Sample data is not enabled (ENABLE_SAMPLE_DATA)' },
+          '409': { description: 'Already loaded' },
+        },
+      },
+      delete: {
+        tags: ['Sample data'],
+        summary: 'Remove the caller\'s sample data (and only that)',
+        responses: { '200': { description: 'Counts of what was removed' }, '404': { description: 'Sample data is not enabled' } },
+      },
+    },
     '/auth/logout': {
       post: {
         tags: ['Auth'],

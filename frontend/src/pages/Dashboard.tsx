@@ -11,6 +11,7 @@ import { STAGE_STYLES, localDayBounds } from '../lib/stageStyle';
 import { TeamTable } from '../components/analytics/TeamTable';
 import { StatusBadge } from '../components/ui/Badge';
 import { ErrorState } from '../components/ui/ErrorState';
+import { SampleDataBanner } from '../components/sample/SampleDataBanner';
 
 const pct = (v: number | null) => (v === null ? '—' : `${v}%`);
 
@@ -76,6 +77,8 @@ export const DashboardPage = () => {
           <span className="ml-2">· {user?.role === 'admin' ? 'All sales reps' : 'Your pipeline'}</span>
         </p>
       </div>
+
+      <SampleDataBanner leadTotal={o?.total} />
 
       {isError && !o && (
         <ErrorState

@@ -7,6 +7,7 @@ import { createAuthRouter } from './routes/auth.routes';
 import { createLeadRouter } from './routes/lead.routes';
 import { createStageRouter } from './routes/stage.routes';
 import { createUserRouter } from './routes/user.routes';
+import { createSampleDataRouter } from './routes/sampleData.routes';
 import { createTaskRouter } from './routes/task.routes';
 import { createAnalyticsRouter } from './routes/analytics.routes';
 import { createAiRouter } from './routes/ai.routes';
@@ -65,6 +66,7 @@ export const createApp = (cfg: AppConfig = getConfig(), deps: AppDeps = {}): Exp
   app.use('/api/leads', createLeadRouter(limiters));
   app.use('/api/stages', createStageRouter());
   app.use('/api/users', createUserRouter());
+  app.use('/api/sample-data', createSampleDataRouter(cfg.sampleDataEnabled, limiters));
   app.use('/api/tasks', createTaskRouter());
   app.use('/api/analytics', createAnalyticsRouter());
   const llm =

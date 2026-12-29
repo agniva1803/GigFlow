@@ -41,6 +41,11 @@ const envSchema = z.object({
 
   // ---- AI Copilot (all optional). Without a key the built-in rule-based assistant runs (no outside AI);
   // set AI_BUILTIN=false to switch the Copilot off entirely when there is no key. ----
+  // ---- Sample data (off by default). When on, a signed-in user can load and remove an example pipeline of their own. ----
+  ENABLE_SAMPLE_DATA: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() !== '' ? v.trim().toLowerCase() : undefined),
+    z.enum(['true', 'false', '1', '0', 'on', 'off', 'yes', 'no'], { error: 'ENABLE_SAMPLE_DATA must be true or false' }).default('false')
+  ),
   ANTHROPIC_API_KEY: z.preprocess(emptyToUndefined, z.string().min(20).optional()),
   AI_BUILTIN: z.preprocess(
     (v) => (typeof v === 'string' && v.trim() !== '' ? v.trim().toLowerCase() : undefined),
@@ -67,6 +72,8 @@ export interface AppConfig {
   jwtExpiresIn: string;
   corsOrigins: string[];
   trustProxy: number;
+  /** Lets a signed-in user load/remove example data for themselves (ENABLE_SAMPLE_DATA). */
+  sampleDataEnabled: boolean;
   rateLimit: { windowMs: number; authMax: number; apiMax: number; bulkMax: number; aiMax: number };
   ai: {
     enabled: boolean;
@@ -151,6 +158,7 @@ export const parseEnv = (env: NodeJS.ProcessEnv = process.env): AppConfig => {
     jwtSecret: e.JWT_SECRET,
     jwtExpiresIn: e.JWT_EXPIRES_IN,
     corsOrigins: origins,
+    sampleDataEnabled: ['true', '1', 'on', 'yes'].includes(e.ENABLE_SAMPLE_DATA),
     // Behind Render/nginx the client IP arrives in X-Forwarded-For. Without
     // trusting exactly one hop, express-rate-limit would key every user on the
     // proxy's IP (one user can lock out everybody) — or, if we trusted all
