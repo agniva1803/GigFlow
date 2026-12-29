@@ -1,4 +1,7 @@
 import mongoose from 'mongoose';
+// Importing this applies the same global mongoose options as production (notably sanitizeFilter: true).
+// Without it, server-built operator filters ($in/$ne/$lt) pass in tests but fail on the real server.
+import '../config/database';
 
 // Tests run against a real MongoDB-compatible server, not a mocked ODM, so
 // indexes, casts, aggregation and query semantics are genuine.

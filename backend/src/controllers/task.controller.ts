@@ -1,5 +1,5 @@
 import { Response } from 'express';
-import { Types } from 'mongoose';
+import { Types, trusted } from 'mongoose';
 import Task, { ITask } from '../models/Task';
 import Lead from '../models/Lead';
 import User from '../models/User';
@@ -168,7 +168,7 @@ const MAX_SCAN = 500;
 const visibleTasks = async (actor: Actor, filter: Record<string, unknown>, limit: number) => {
   const candidates = await Task.find(filter).sort({ dueAt: 1 }).limit(MAX_SCAN).lean();
   const leadIds = [...new Set(candidates.map((t) => String(t.lead)))].map((id) => new Types.ObjectId(id));
-  const visible = await Lead.find({ $and: [{ _id: { $in: leadIds } }, visibilityFilter(actor)] })
+  const visible = await Lead.find({ $and: [{ _id: trusted({ $in: leadIds }) }, visibilityFilter(actor)] })
     .select('name status')
     .lean();
   const byId = new Map(visible.map((l) => [String(l._id), l]));
@@ -193,17 +193,17 @@ export const listTasks = asyncHandler<AuthRequest>(async (req, res: Response) =>
 
   switch (q.state) {
     case 'open': filter['completedAt'] = null; break;
-    case 'done': filter['completedAt'] = { $ne: null }; break;
-    case 'overdue': filter['completedAt'] = null; filter['dueAt'] = { $lt: now }; break;
+    case 'done': filter['completedAt'] = trusted({ $ne: null }); break;
+    case 'overdue': filter['completedAt'] = null; filter['dueAt'] = trusted({ $lt: now }); break;
     case 'today':
       filter['completedAt'] = null;
-      filter['dueAt'] = { $gte: new Date(q.dayStart as string), $lte: new Date(q.dayEnd as string) };
+      filter['dueAt'] = trusted({ $gte: new Date(q.dayStart as string), $lte: new Date(q.dayEnd as string) });
       break;
     default: break;
   }
 
   const tasks = await visibleTasks(actor, filter, q.limit);
-  const people = await User.find({ _id: { $in: tasks.map((t) => t.assignedTo) } }).select('name email').lean();
+  const people = await User.find({ _id: trusted({ $in: tasks.map((t) => t.assignedTo) }) }).select('name email').lean();
   const pById = new Map(people.map((u) => [String(u._id), u]));
   sendSuccess(res, tasks.map((t) => ({ ...t, assignedTo: pById.get(String(t.assignedTo)) ?? t.assignedTo })));
 });

@@ -1,3 +1,4 @@
+import { trusted } from 'mongoose';
 import Lead from '../models/Lead';
 import Task from '../models/Task';
 import User from '../models/User';
@@ -160,7 +161,7 @@ export const buildTeam = async (actor: Actor, now = new Date()) => {
 
   // Overdue follow-ups, counting only tasks on live leads.
   const live = new Set(leads.map((l) => String(l._id)));
-  const overdue = await Task.find({ completedAt: null, dueAt: { $lt: now } }).select('lead assignedTo').lean();
+  const overdue = await Task.find({ completedAt: null, dueAt: trusted({ $lt: now }) }).select('lead assignedTo').lean();
   const overdueByUser = new Map<string, number>();
   for (const t of overdue) {
     if (!live.has(String(t.lead))) continue;

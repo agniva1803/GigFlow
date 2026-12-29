@@ -1,3 +1,4 @@
+import { trusted } from 'mongoose';
 import { Response } from 'express';
 import Stage, { STAGE_COLORS, StageColor, StageKind } from '../models/Stage';
 import Lead from '../models/Lead';
@@ -61,7 +62,7 @@ export const updateStage = asyncHandler<AuthRequest>(async (req, res: Response) 
 
   if (body['label'] !== undefined) {
     const label = str(body['label'], 'label');
-    const clash = await Stage.findOne({ _id: { $ne: stage._id }, label: new RegExp(`^${escapeRegex(label)}$`, 'i') });
+    const clash = await Stage.findOne({ _id: trusted({ $ne: stage._id }), label: new RegExp(`^${escapeRegex(label)}$`, 'i') });
     if (clash) throw new AppError(409, 'A stage with this name already exists');
     stage.label = label;
   }
@@ -69,7 +70,7 @@ export const updateStage = asyncHandler<AuthRequest>(async (req, res: Response) 
   if (body['kind'] !== undefined) {
     const next = kind(body['kind']);
     if (stage.kind === 'open' && next !== 'open') {
-      const openLeft = await Stage.countDocuments({ kind: 'open', _id: { $ne: stage._id } });
+      const openLeft = await Stage.countDocuments({ kind: 'open', _id: trusted({ $ne: stage._id }) });
       if (openLeft === 0) throw new AppError(409, 'The pipeline needs at least one open stage');
     }
     stage.kind = next;
@@ -103,7 +104,7 @@ export const deleteStage = asyncHandler<AuthRequest>(async (req, res: Response) 
   if (inUse > 0) {
     throw new AppError(409, `${inUse} lead${inUse === 1 ? ' is' : 's are'} in this stage. Move them to another stage first.`);
   }
-  if (stage.kind === 'open' && (await Stage.countDocuments({ kind: 'open', _id: { $ne: stage._id } })) === 0) {
+  if (stage.kind === 'open' && (await Stage.countDocuments({ kind: 'open', _id: trusted({ $ne: stage._id }) })) === 0) {
     throw new AppError(409, 'The pipeline needs at least one open stage');
   }
 
