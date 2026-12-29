@@ -544,6 +544,29 @@ so it is a CLI only (there is no HTTP route) and it refuses to run when
 `CONFIRM_SEED_DATABASE=<exact db name>` **and** `SEED_ADMIN_PASSWORD` /
 `SEED_SALES_PASSWORD` (≥ 12 chars) — no default password is ever used on a remote DB.
 
+### Demo data for a client or portfolio demo
+
+```bash
+cd backend
+npm run seed:demo
+```
+
+Loads a believable, entirely invented pipeline: 4 accounts (1 admin, 3 sales reps), 48 leads across every
+stage and source (2 in the trash), 16 follow-ups (overdue, due soon, upcoming and completed) and about 180
+history entries backdated over four months, so the dashboard, board, scores and timelines look lived-in.
+
+- **Not destructive.** Unlike `npm run seed` it does not wipe the database. It removes only the demo
+  accounts it made earlier (they all use the reserved `@demo.gigflow.example` domain) and the leads,
+  follow-ups and history those accounts created, then loads a fresh set. Real accounts and leads in the
+  same database are left alone. Run it as often as you like; you always end up with exactly one copy.
+- **No password in the code.** It prints a random password once at the end of the run. Set
+  `DEMO_PASSWORD` (12+ characters) to choose your own. All demo accounts share it.
+- **Same safety rules as the full seed.** It refuses `NODE_ENV=production`, and refuses any hosted
+  database unless you also set `CONFIRM_SEED_DATABASE=<exact db name>`. For a public demo, point it at
+  a **separate database** (for example `…/gigflow_demo`), not the one with real data.
+- It adapts to a customised pipeline (it uses your open, won and lost stages) and refuses, writing
+  nothing, if the pipeline has no won or lost stage.
+
 ## Running tests
 
 ```bash
