@@ -1,21 +1,25 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mail, Lock, User, Eye, EyeOff } from 'lucide-react';
+import { Mail, User, Check, Circle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { authApi } from '../api/auth';
-import { apiErrorMessage } from '../lib/apiError';
+import { apiErrorMessage, apiFieldErrors, apiStatus } from '../lib/apiError';
+import { PASSWORD_RULES, unmetPasswordRules } from '../lib/passwordRules';
 import { useAuthStore } from '../store/authStore';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
+import { PasswordInput } from '../components/ui/PasswordInput';
+import { FormAlert } from '../components/ui/FormAlert';
 
 export const RegisterPage = () => {
   const navigate = useNavigate();
   const { setAuth } = useAuthStore();
-  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const clear = (field: string) => { setFormError(null); setErrors((e) => (e[field] ? { ...e, [field]: '' } : e)); };
 
   const validate = () => {
     const e: Record<string, string> = {};
@@ -23,25 +27,32 @@ export const RegisterPage = () => {
     if (!form.email) e.email = 'Email is required';
     else if (!/^\S+@\S+\.\S+$/.test(form.email)) e.email = 'Invalid email';
     if (!form.password) e.password = 'Password is required';
-    else if (form.password.length < 6) e.password = 'At least 6 characters';
-    else if (!/(?=.*[A-Za-z])(?=.*\d)/.test(form.password)) e.password = 'Must contain a letter and number';
+    else if (unmetPasswordRules(form.password).length) e.password = 'Your password does not meet all the requirements below';
     setErrors(e);
     return !Object.keys(e).length;
   };
 
   const handleSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
+    setFormError(null);
     if (!validate()) return;
     setIsLoading(true);
     try {
-      const res = await authApi.register(form);
+      const res = await authApi.register({ ...form, name: form.name.trim(), email: form.email.trim() });
       if (res.success && res.data) {
         setAuth(res.data.user, res.data.token);
         toast.success(`Welcome to GigFlow, ${res.data.user.name}!`);
         navigate('/');
       }
     } catch (err: unknown) {
-      toast.error(apiErrorMessage(err, 'Registration failed'));
+      const fields = apiFieldErrors(err);
+      if (apiStatus(err) === 409) {
+        setErrors({ email: 'An account with this email already exists. Try signing in instead.' });
+      } else if (Object.keys(fields).length) {
+        setErrors(fields); // the server's specific reason, next to the field it is about
+      } else {
+        setFormError(apiErrorMessage(err, 'Registration failed. Please try again.'));
+      }
     } finally {
       setIsLoading(false);
     }
@@ -71,38 +82,48 @@ export const RegisterPage = () => {
             <Input
               label="Full Name"
               placeholder="Your full name"
+              autoComplete="name"
               leftIcon={<User className="w-4 h-4" />}
               value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              onChange={(e) => { setForm({ ...form, name: e.target.value }); clear('name'); }}
               error={errors.name}
             />
             <Input
               label="Email"
               type="email"
               placeholder="you@example.com"
+              autoComplete="email"
               leftIcon={<Mail className="w-4 h-4" />}
               value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              onChange={(e) => { setForm({ ...form, email: e.target.value }); clear('email'); }}
               error={errors.email}
             />
             <div>
-              <label className="label" htmlFor="password">Password</label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: 'var(--text-muted)' }} />
-                <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  className={`input pl-9 pr-9 ${errors.password ? 'border-red-400' : ''}`}
-                  placeholder="Min 6 chars, letter + number"
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                />
-                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--text-muted)' }}>
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-              {errors.password && <p className="mt-1.5 text-xs text-red-500">{errors.password}</p>}
+              <PasswordInput
+                label="Password"
+                placeholder="Choose a password"
+                value={form.password}
+                onChange={(e) => { setForm({ ...form, password: e.target.value }); clear('password'); }}
+                error={errors.password}
+                autoComplete="new-password"
+                hintId="password-rules"
+              />
+              <ul id="password-rules" className="mt-2 space-y-1" aria-label="Password requirements">
+                {PASSWORD_RULES.map((r) => {
+                  const ok = r.met(form.password);
+                  return (
+                    <li key={r.id} data-testid={`rule-${r.id}`} data-met={ok} className="flex items-center gap-1.5 text-xs" style={{ color: ok ? 'var(--success, #16a34a)' : 'var(--text-muted)' }}>
+                      {ok ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Circle className="w-3.5 h-3.5" aria-hidden="true" />}
+                      <span>{r.label}</span>
+                      <span className="sr-only">{ok ? ' (met)' : ' (not met yet)'}</span>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
+
+            <FormAlert message={formError} />
+
             <Button type="submit" className="w-full" isLoading={isLoading}>Create Account</Button>
           </form>
 
