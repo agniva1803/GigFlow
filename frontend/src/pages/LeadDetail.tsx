@@ -112,7 +112,7 @@ export const LeadDetailPage = () => {
                     {lead.name}
                   </h1>
                   <a
-                    href={`mailto:${lead.email}`}
+                    href={`mailto:${encodeURIComponent(lead.email)}`}
                     className="inline-flex items-center gap-1.5 text-sm hover:underline max-w-full"
                     style={{ color: 'var(--text-secondary)' }}
                   >
