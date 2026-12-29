@@ -26,6 +26,7 @@ Build `npm install && npm run build`, start `npm start`. `@types/*` packages are
 | Root directory | `frontend` |
 | `VITE_API_URL` | `https://<your-render-service>.onrender.com/api` (set it **before** building: Vite bakes it into the bundle) |
 | SPA rewrite | `frontend/vercel.json` already rewrites deep links to `index.html` |
+| `VITE_AUTH_MODE` | Optional. Leave unset (token mode). `cookie` turns on HttpOnly-cookie sessions; it also needs `VITE_API_URL=/api`, a Vercel rewrite to Render, and `TRUST_PROXY=2` on Render. Steps and risks: [SECURITY.md](SECURITY.md) |
 
 ### Atlas
 

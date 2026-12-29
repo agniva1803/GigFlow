@@ -57,7 +57,8 @@ export default defineConfig({
       url: WEB,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
-      env: { VITE_API_URL: `${API}/api` },
+      // Cookie mode is the recommended setup; E2E_AUTH_MODE=token runs the same suite against the older bearer-token mode.
+      env: { VITE_API_URL: `${API}/api`, VITE_AUTH_MODE: process.env.E2E_AUTH_MODE ?? 'cookie' },
     },
   ],
 });

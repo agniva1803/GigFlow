@@ -5,6 +5,8 @@ import { AuthRequest } from '../types';
 import { generateToken } from '../utils/jwt';
 import { sendSuccess, sendError } from '../utils/response';
 import { AppError, asyncHandler } from '../utils/errors';
+import { getConfig } from '../config/env';
+import { clearSessionCookie, setSessionCookie } from '../utils/session';
 
 /**
  * A real bcrypt hash (cost 12) compared against when the email is unknown.
@@ -31,9 +33,11 @@ export const register = asyncHandler<AuthRequest>(async (req, res: Response) => 
   // anyone register as admin. Admins are provisioned via the seed CLI or DB.
   const user = await User.create({ name, email, password, role: 'sales' });
 
+  const token = generateToken(user._id.toString(), user.role);
+  setSessionCookie(res, getConfig(), token);
   sendSuccess(
     res,
-    { user: publicUser(user), token: generateToken(user._id.toString(), user.role) },
+    { user: publicUser(user), token },
     'Registration successful',
     201
   );
@@ -50,12 +54,16 @@ export const login = asyncHandler<AuthRequest>(async (req, res: Response) => {
 
   if (!(await user.comparePassword(password))) throw new AppError(401, 'Invalid email or password');
 
-  sendSuccess(
-    res,
-    { user: publicUser(user), token: generateToken(user._id.toString(), user.role) },
-    'Login successful'
-  );
+  const token = generateToken(user._id.toString(), user.role);
+  setSessionCookie(res, getConfig(), token);
+  sendSuccess(res, { user: publicUser(user), token }, 'Login successful');
 });
+
+/** Ends the browser session by clearing the cookie. Needs no sign-in: clearing a cookie you do not have is harmless. */
+export const logout = (_req: AuthRequest, res: Response): void => {
+  clearSessionCookie(res, getConfig());
+  sendSuccess(res, {}, 'Signed out');
+};
 
 export const getMe = asyncHandler<AuthRequest>(async (req, res: Response) => {
   if (!req.user) {

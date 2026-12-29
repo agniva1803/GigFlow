@@ -19,31 +19,50 @@ makes them fail (6 mutations, all caught).
 If you add a third-party script, font host or API, add it to the policy in `vercel.json`, otherwise the
 browser will block it and the e2e test will say so.
 
-## Token storage: localStorage vs HttpOnly cookie (decision, not yet migrated)
+## Token storage: HttpOnly cookie mode (built, opt-in, not yet switched on in production)
 
-**Today.** After login the JWT (default lifetime 7 days, `JWT_EXPIRES_IN`) sits in `localStorage` and is sent
-as `Authorization: Bearer`. The server re-reads the user from the database on every request.
+**Two modes, same backend.**
+- `token` (default, what the live site uses today): the JWT is kept in `localStorage` and sent as a Bearer header.
+  Any script that runs on the page could read it. Low likelihood (no XSS sink, CSP in place), high impact.
+- `cookie` (`VITE_AUTH_MODE=cookie`): login and register also set an **HttpOnly** cookie (`gigflow_session`,
+  `SameSite=Lax`, `Secure` in production, path `/api`, lifetime = `JWT_EXPIRES_IN`). The frontend then keeps no token
+  at all (only the display profile), and no script can read the cookie. Sign-out calls `POST /api/auth/logout`, which
+  clears it. The response body still includes the token so API clients and the Postman collection keep working.
 
-**Risk.** Any script that runs on the page can read the token. Today there is no sink for that: no
-`dangerouslySetInnerHTML`, `innerHTML`, `eval` or `target="_blank"` in `frontend/src`, React escapes output,
-and the new CSP blocks inline and third-party scripts, which is the most common way such a script arrives.
-So the likelihood is low, but the impact (account takeover for up to 7 days) is not.
+**What the server does with cookies.** The `Authorization` header wins if present; otherwise the cookie is used. A
+cookie-authenticated request that changes data (POST/PUT/PATCH/DELETE) is refused with 403 unless its `Origin`
+header is on the CORS allow-list (CSRF defence on top of `SameSite=Lax`). Reads need no Origin. Bearer requests are
+unaffected. The user is still re-read from the database on every request, so deleting or demoting someone cuts the
+cookie off immediately. CORS now sends `Access-Control-Allow-Credentials` only for exact allow-listed origins.
 
-**HttpOnly cookie option.** JavaScript could not read the token at all. Costs:
-- The frontend (`vercel.app`) and API (`onrender.com`) are different sites. A cross-site cookie needs
-  `SameSite=None; Secure` and is increasingly blocked by browsers (Safari, Chrome privacy settings), which
-  would randomly break login for some clients. The reliable way is to serve the API from the same origin,
-  e.g. a Vercel rewrite of `/api/*` to Render, or a custom domain with a shared parent. That changes how
-  `VITE_API_URL` is used and removes the Render-direct CORS path.
-- Cookies are sent automatically, so CSRF protection becomes necessary (SameSite=Lax/Strict plus a
-  CSRF token or an `Origin` check on state-changing routes).
-- Logout can then really clear the session, and a server-side revocation list becomes possible.
-- Changes to login/register responses, the axios layer, CORS (`credentials`), the e2e helpers and the
-  Postman collection. This is a contract change and needs its own milestone.
+**Why it is opt-in.** A `SameSite=Lax` cookie is only sent when the app and the API share a *site*. Today they do not
+(`vercel.app` vs `onrender.com`), and cross-site cookies are blocked by Safari and by Chrome privacy settings. So
+cookie mode needs the API to appear under the app's own address, through a Vercel rewrite. Doing that is a deployment
+change, not a code change, so nothing flips until you do it:
 
-**Recommendation.** Keep the bearer token for the portfolio demo and for clients who only need a working
-dashboard, with the CSP now in place. Migrate to the same-origin cookie design when a client needs it (for
-example handling real customer data). Not decided by the owner yet; nothing was migrated.
+1. In `frontend/vercel.json`, add this **first** in `rewrites` (before the catch-all), with your own Render host:
+   `{ "source": "/api/:path*", "destination": "https://<your-render-host>/api/:path*" }`
+2. Vercel env: `VITE_API_URL=/api` and `VITE_AUTH_MODE=cookie`, then redeploy (these are baked in at build time).
+3. Render env: keep `CLIENT_URL` as the exact Vercel origin (it is also the allowed `Origin`) and set
+   **`TRUST_PROXY=2`** (Vercel, then Render, sit in front of the app; with 1 every visitor would share one
+   rate-limit bucket).
+4. Everyone has to sign in once more (old browser tokens are discarded).
+5. Run `scripts/smoke.sh`, then sign in, reload, sign out and reload by hand.
+
+**Risks of the rewrite, unverified.** I could not test it against Vercel and Render. Render's free instance needs
+~50 s to wake up, and Vercel may give up on a proxied request sooner, so the first request after a sleep could fail
+with a gateway error. If that happens, switch the two Vercel variables back and redeploy; token mode still works
+because the backend accepts both. A custom domain for both services (e.g. `app.example.com` and `api.example.com`)
+would avoid the proxy and the timeout concern, at the cost of owning a domain.
+
+**Still true in cookie mode.** The token is stateless, so signing out clears the cookie but does not invalidate a
+token that was copied some other way before it expires. Cookies make copying much harder, not impossible. A
+server-side revocation list is a further step if a client needs it.
+
+**Tested:** 19 backend tests (cookie flags, CSRF refusal for every changing method, tampered or garbage cookies,
+bearer priority, logout, CORS credentials) and 7 browser tests (token not in storage or `document.cookie`, reload,
+sign-out, forged cookie, forged-origin request refused, leftover token removed), plus the whole browser suite run in
+both modes. 18 deliberate breakages were each caught.
 
 ## Other findings
 
@@ -51,7 +70,7 @@ example handling real customer data). Not decided by the owner yet; nothing was 
 |---|---|---|
 | JWT | HS256 pinned on sign and verify; secret validated at boot (weak or placeholder values refuse to start). | OK |
 | Authorization | Role and existence are re-read from the database on every request; a deleted or demoted user is cut off immediately. Ownership and assignment go through one policy module. | OK |
-| Logout | Client-side only. A copied token stays valid until it expires (up to 7 days). | Open. Lower `JWT_EXPIRES_IN` (e.g. `12h`) in Render for shorter exposure, or add revocation with the cookie milestone. |
+| Logout | Clears the browser (and, in cookie mode, the cookie). A token copied by other means stays valid until it expires (7 days by default). | Open. Lower `JWT_EXPIRES_IN` (e.g. `12h`) in Render, or add revocation. |
 | Admin accounts | Public registration always creates `sales`. There is no admin-management endpoint, so admins are created in the database or by the demo seed. No privilege-escalation path was found. | OK |
 | Open registration | Anyone can create a sales account on a public deployment. A sales user only sees their own leads, but a client may not want strangers signing up. | Open. An env switch (invite-only) is a small change if a client asks. |
 | Rate limiting | Auth 20/15 min, bulk import 10/hour, Copilot per user, rest 300/15 min; proxy-aware. Counters are in memory, so they reset on restart and are per instance. | OK for one instance |

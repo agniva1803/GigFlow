@@ -26,6 +26,12 @@ const definition = {
         scheme: 'bearer',
         bearerFormat: 'JWT',
       },
+      sessionCookie: {
+        type: 'apiKey',
+        in: 'cookie',
+        name: 'gigflow_session',
+        description: 'HttpOnly cookie set by login/register. Requests that change data must also send an Origin header on the allow-list.',
+      },
     },
     schemas: {
       User: {
@@ -102,7 +108,7 @@ const definition = {
       },
     },
   },
-  security: [{ bearerAuth: [] }],
+  security: [{ bearerAuth: [] }, { sessionCookie: [] }],
   paths: {
     '/auth/register': {
       post: {
@@ -135,7 +141,7 @@ const definition = {
     '/auth/login': {
       post: {
         tags: ['Auth'],
-        summary: 'Login and receive a JWT',
+        summary: 'Login: returns the JWT and also sets the HttpOnly session cookie',
         security: [],
         requestBody: {
           required: true,
@@ -156,6 +162,14 @@ const definition = {
           '200': { description: 'Login successful, returns JWT + user' },
           '401': { description: 'Invalid credentials' },
         },
+      },
+    },
+    '/auth/logout': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Clear the session cookie (a bearer token itself stays valid until it expires)',
+        security: [],
+        responses: { '200': { description: 'Cookie cleared' } },
       },
     },
     '/auth/me': {

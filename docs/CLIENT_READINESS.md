@@ -29,8 +29,8 @@ that answers questions about the pipeline and asks before changing anything.
 
 ## Verified (executed)
 
-- Backend: 19 suites, **518 tests** passed on current `main`; TypeScript clean.
-- Browser tests (Playwright, Chromium): **51** passed against the real frontend build and API with a local
+- Backend: 20 suites, **537 tests** passed on the cookie-session branch; TypeScript clean.
+- Browser tests (Playwright, Chromium): **62** passed in cookie mode, 55 (+7 skipped cookie-only) in token mode, against the real frontend build and API with a local
   database; includes assignment, auth, board with 121 leads, follow-ups, security headers and accessibility.
 - Frontend lint, typecheck and production build clean.
 - `npm audit --omit=dev`: 0 vulnerabilities in backend, frontend, e2e.
@@ -50,8 +50,9 @@ that answers questions about the pipeline and asks before changing anything.
 
 ## Known limits to disclose
 
-- Login token lives in browser storage; logout does not revoke it (up to 7 days). Cookie migration recommended for
-  client data that is sensitive; see SECURITY.md.
+- The live site keeps the login token in browser storage (token mode). An HttpOnly-cookie mode is built and tested
+  but **not switched on** (needs a Vercel rewrite; see SECURITY.md). Logout does not revoke a token copied by other
+  means (up to 7 days). Recommend cookie mode for clients with sensitive data.
 - Public registration is open (new users are `sales`). Invite-only is a small change on request.
 - Render free tier sleeps (first request ~50 s); free Atlas pauses after long inactivity.
 - Rate-limit counters are in memory (reset on restart; per instance).

@@ -4,6 +4,8 @@ import { AuthRequest, UserRole } from '../types';
 import { sendError } from '../utils/response';
 import { verifyToken } from '../utils/jwt';
 import User from '../models/User';
+import { getConfig } from '../config/env';
+import { isSafeMethod, sessionTokenFrom } from '../utils/session';
 
 /**
  * Verifies the bearer token AND re-checks the account against the database.
@@ -16,13 +18,28 @@ import User from '../models/User';
 export const authenticate = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const authHeader = req.headers.authorization;
+    const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice('Bearer '.length).trim() : undefined;
+    // An explicit Authorization header wins; otherwise the HttpOnly session cookie is used.
+    const cookieToken = bearer ? undefined : sessionTokenFrom(req);
+    const token = bearer ?? cookieToken;
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    if (!token) {
       sendError(res, 'Access token is required', 401);
       return;
     }
 
-    const decoded = verifyToken(authHeader.slice('Bearer '.length).trim());
+    // A cookie is attached by the browser on its own, so a cookie-authenticated request that changes data must
+    // prove it comes from our own site: its Origin has to be on the allow-list (CSRF defence, on top of SameSite).
+    // Bearer requests carry something a foreign page cannot add, so they are exempt.
+    if (cookieToken && !isSafeMethod(req.method)) {
+      const origin = req.headers.origin;
+      if (!origin || !getConfig().corsOrigins.includes(origin)) {
+        sendError(res, 'Request blocked: it did not come from this application', 403);
+        return;
+      }
+    }
+
+    const decoded = verifyToken(token);
 
     const user = await User.findById(decoded.id).select('role');
     if (!user) {

@@ -679,6 +679,7 @@ other request just works.
 |---|---|---|---|
 | POST | `/api/auth/register` | — | Always creates a `sales` account. Password 8–72 characters with a letter and a number; a 400 lists each failing field, a duplicate email is a 409 |
 | POST | `/api/auth/login` | — | Rate-limited: 20 attempts / 15 min (`RATE_LIMIT_*` env) |
+| POST | `/api/auth/logout` | — | Clears the session cookie (cookie mode) |
 | GET | `/api/auth/me` | ✅ | Current user |
 
 ### Leads
@@ -812,10 +813,10 @@ The full audit, with a regression test named for every fix, is in
   third-party scripts), `X-Frame-Options: DENY` and related headers; the browser tests
   check they are enforced. See [docs/SECURITY.md](docs/SECURITY.md).
 - **Accessibility:** scanned with axe-core on 11 screens at five widths in both themes (0 violations after fixes) and guarded by browser tests; see [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) for what was and was not checked.
-- **Known gap:** the JWT is stored in `localStorage` and logout is client-side only. There is
-  no XSS sink in the code today, but an HttpOnly-cookie design is the stronger option. The
-  trade-offs and a recommendation are written up in [docs/SECURITY.md](docs/SECURITY.md); the
-  migration has not been done.
+- **Sessions:** by default the JWT is kept in `localStorage` (no XSS sink exists today and the CSP
+  blocks injected scripts). An **HttpOnly-cookie mode** with CSRF protection is built and tested;
+  it is switched on with `VITE_AUTH_MODE=cookie` plus a same-site `/api` rewrite, and is **not
+  enabled on the live site yet**. Steps and risks: [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Deployment
 
