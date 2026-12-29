@@ -29,6 +29,11 @@ Constraint from the brief: keep the stack (React/TS/Vite/Tailwind/Zustand/TanSta
 | **M6.1** | Assignee picker (client-readiness brief, phase 1): `GET /api/users`, "Assigned to" on lead create/edit, Assignee column in the table | In the repo, **not yet deployed**. Sales users can only assign to themselves (the existing rule), so their list is just them |
 | **M6.2** | Sign-up and sign-in clarity (brief §2-3): visible password rules, 8-character minimum, errors next to the field or announced as an alert, labelled show/hide button, hard-coded demo credentials removed from the login page | In the repo, **not yet deployed**. Existing accounts with shorter passwords can still sign in. No forgot-password flow (needs an email service; documented as optional) |
 | **M6.3** | Demo data (brief §13): `npm run seed:demo`, a repeatable, non-destructive, synthetic dataset with a random or operator-chosen password | In the repo, **not yet run against any hosted database**. It only ever ran against a local throwaway one |
+| **M6.4** | Board and dashboard honesty (brief §5-6): real per-stage totals, "Show more" (25 at a time, 100 per column), retry on errors instead of zeros, "Right now" / "All time" tags and definitions on every number | Merged. Limits: no manual order inside a column, no date-range filter, no cohort conversion |
+| **M6.5** | Follow-ups clarity (brief §7): Overdue / Today / Upcoming never overlap, Done is newest first, honest errors, no email or push promised | Merged. Backend changed: `state=upcoming` |
+| **M6.6** | Security review (brief §11): browser security headers (CSP etc.), encoded mail link, token-storage analysis. See [SECURITY.md](SECURITY.md) | Merged. HttpOnly-cookie migration **not done** (open question 1) |
+| **M6.7** | Accessibility pass (brief §12): axe scan of 11 screens x 5 widths x 2 themes, contrast, labels, landmarks, phone drawer, tests. See [ACCESSIBILITY.md](ACCESSIBILITY.md) | Merged. No real screen-reader or touch-device testing |
+| **M6.8** | Client-readiness write-up and live-site header checks in `scripts/smoke.sh`. See [CLIENT_READINESS.md](CLIENT_READINESS.md) | This branch |
 
 ## M2 notes — decisions and known limits
 
