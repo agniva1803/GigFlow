@@ -95,12 +95,12 @@ describe('AI copilot: a normal conversation', () => {
     expect(buildSystemPrompt({ id: 'x', role: 'admin' }, new Date('2026-12-29T00:00:00Z'))).toContain('2026-12-29');
   });
 
-  it('advertises exactly the seven tools, with no delete/send/update tool', async () => {
+  it('advertises exactly the nine tools, with no delete/send/update tool', async () => {
     const rep = await makeUser('sales');
     const llm = new ScriptedLlm([say('ok')]);
     await chat(aiApp(llm), rep, 'hi');
     expect(llm.requests[0].tools.map((t) => t.name).sort()).toEqual([
-      'create_followup_task', 'draft_followup_email', 'get_lead_activity', 'get_lead_details', 'get_overdue_followups', 'get_pipeline_metrics', 'search_leads',
+      'create_followup_task', 'draft_followup_email', 'get_lead_activity', 'get_lead_details', 'get_lead_priorities', 'get_lead_score', 'get_overdue_followups', 'get_pipeline_metrics', 'search_leads',
     ]);
     // No tool takes a user id: the actor always comes from the session.
     for (const t of llm.requests[0].tools) expect(JSON.stringify(t.input_schema)).not.toMatch(/"(userId|assignedTo|actor)"/);

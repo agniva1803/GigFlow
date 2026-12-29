@@ -10,6 +10,7 @@ import { buildListFilter } from '../../schemas/leadQuery';
 import { assertStage } from '../stages';
 import { buildOverview, daysInStage } from '../analytics';
 import { visibleTasks, parseTitle, parseDue, parseNotes } from '../tasks';
+import { scoreOne, topPriorities } from '../scoringData';
 import { AppError } from '../../utils/errors';
 import { wrapUntrusted } from './untrusted';
 import { LlmToolSpec } from './llm';
@@ -178,6 +179,55 @@ const TOOLS: ToolDef[] = [
           daysOverdue: Math.floor((ctx.now.getTime() - t.dueAt.getTime()) / 86400000),
           lead: { id: String((t.lead as { _id: unknown })._id), name: (t.lead as { name: string }).name },
         })),
+      };
+    },
+  }),
+
+  defineTool({
+    name: 'get_lead_priorities',
+    kind: 'read',
+    description:
+      "The user's open leads ranked by GigFlow's deterministic priority score (not by you). Each has score 0-100, band, the factors with points and reasons, and a next action. Use this for 'which leads should I focus on?'. Never invent or adjust a score: quote the returned numbers and reasons.",
+    schema: z.strictObject({ limit: z.number().int().min(1).max(10).default(5) }),
+    run: async (ctx, input) => {
+      const r = await topPriorities(ctx.actor, input.limit, ctx.now);
+      return {
+        scoredOpenLeads: r.scoredCount,
+        note: 'Score is a prioritisation heuristic, not a probability of winning.',
+        leads: r.leads.map((l) => ({
+          id: l.id,
+          name: l.name,
+          stage: l.stage,
+          score: l.result.score,
+          band: l.result.band,
+          nextAction: l.result.nextAction?.text ?? null,
+          factors: l.result.factors.map((f) => ({ factor: f.label, points: f.points, reason: f.reason })),
+        })),
+      };
+    },
+  }),
+
+  defineTool({
+    name: 'get_lead_score',
+    kind: 'read',
+    description: 'The deterministic priority score for ONE lead the user can see, with every factor, its points and its reason, plus the next action. Closed (won/lost) leads are not scored. Quote it; never recompute it.',
+    schema: z.strictObject({ leadId }),
+    run: async (ctx, input) => {
+      await findVisibleLead(ctx.actor, input.leadId);
+      const s = await scoreOne(ctx.actor, input.leadId, ctx.now);
+      if (!s) throw new AppError(404, NOT_FOUND);
+      const r = s.result;
+      return {
+        id: s.id,
+        name: s.name,
+        stage: s.stage,
+        applicable: r.applicable,
+        score: r.score,
+        band: r.band,
+        base: r.base,
+        nextAction: r.nextAction?.text ?? null,
+        factors: r.factors.map((f) => ({ factor: f.label, points: f.points, reason: f.reason })),
+        note: r.disclaimer,
       };
     },
   }),

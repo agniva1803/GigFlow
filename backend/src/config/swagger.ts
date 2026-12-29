@@ -362,6 +362,25 @@ const definition = {
     '/ai/actions/{id}/reject': {
       post: { tags: ['AI Copilot'], summary: 'Reject a proposal', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Rejected' }, '404': { description: 'Not found, or not yours' }, '409': { description: 'Already decided' } } },
     },
+    '/leads/{id}/score': {
+      get: {
+        tags: ['Scoring'],
+        summary: 'Explainable priority score for one lead',
+        description:
+          'Deterministic (no AI): base 40 plus five factors (stage, recent activity, time in stage, follow-up, source track record), clamped to 0-100. Every factor carries its points and a reason, and rawScore = base + sum(points). Won/lost leads return applicable=false. It is a prioritisation heuristic, not a probability of winning.',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'score, band, factors, nextAction, disclaimer' }, '403': { description: 'Access denied' }, '404': { description: 'Lead not found or in the trash' } },
+      },
+    },
+    '/analytics/priorities': {
+      get: {
+        tags: ['Scoring'],
+        summary: 'Top open leads by score (only leads you may see)',
+        description: 'Same scoring as /leads/{id}/score. Source win-rates use only closed leads you can see. Considers at most 5,000 leads; `truncated` says so.',
+        parameters: [{ name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 20, default: 5 } }],
+        responses: { '200': { description: 'leads[] with scores, scoredCount, truncated' }, '400': { description: 'Invalid limit' } },
+      },
+    },
     '/leads/{id}/restore': {
       post: {
         tags: ['Leads'],
