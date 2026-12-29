@@ -85,10 +85,11 @@ export const LoginPage = () => {
             />
 
             <div>
-              <label className="label">Password</label>
+              <label className="label" htmlFor="password">Password</label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: 'var(--text-muted)' }} />
                 <input
+                  id="password"
                   type={showPassword ? 'text' : 'password'}
                   className={`input pl-9 pr-9 ${errors.password ? 'border-red-400' : ''}`}
                   placeholder="••••••••"

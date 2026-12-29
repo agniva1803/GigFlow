@@ -89,6 +89,17 @@ describe('eval database guard', () => {
     expect(() => assertSafeEvalDatabase(uri)).not.toThrow();
   });
 
+  it('supports a different env name and allowed words (used by the E2E server)', () => {
+    const opts = { envName: 'E2E_MONGODB_URI', words: ['e2e', 'test'] };
+    expect(() => assertSafeEvalDatabase(undefined, undefined, opts)).toThrow(/E2E_MONGODB_URI/);
+    expect(() => assertSafeEvalDatabase('mongodb://127.0.0.1:27017/gigflow_e2e', undefined, opts)).not.toThrow();
+    expect(() => assertSafeEvalDatabase('mongodb://127.0.0.1:27017/gigflow_test', undefined, opts)).not.toThrow();
+    expect(() => assertSafeEvalDatabase('mongodb://127.0.0.1:27017/gigflow_eval', undefined, opts)).toThrow(/"e2e" or "test"/);
+    expect(() => assertSafeEvalDatabase('mongodb://127.0.0.1:27017/gigflow', undefined, opts)).toThrow(/throwaway/);
+    expect(() => assertSafeEvalDatabase('mongodb+srv://u:p@c.mongodb.net/x_e2e', undefined, opts)).toThrow(/Atlas|remote/);
+    expect(() => assertSafeEvalDatabase('postgres://h/x_e2e', undefined, opts)).toThrow(/E2E_MONGODB_URI must be/);
+  });
+
   it('refuses the same database as the app', () => {
     expect(() => assertSafeEvalDatabase('mongodb://127.0.0.1:27017/gigflow_test', 'mongodb://127.0.0.1:27017/gigflow_test')).toThrow(/same database/);
   });

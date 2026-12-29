@@ -1,4 +1,4 @@
-import { forwardRef } from 'react';
+import { forwardRef, useId } from 'react';
 import type { InputHTMLAttributes, ReactNode } from 'react';
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -8,11 +8,14 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, leftIcon, className = '', ...props }, ref) => {
+  ({ label, error, leftIcon, className = '', id, ...props }, ref) => {
+    const auto = useId();
+    const inputId = id ?? auto;
+    const errorId = `${inputId}-error`;
     return (
       <div className="w-full">
         {label && (
-          <label className="label">{label}</label>
+          <label className="label" htmlFor={inputId}>{label}</label>
         )}
         <div className="relative">
           {leftIcon && (
@@ -22,11 +25,14 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           )}
           <input
             ref={ref}
+            id={inputId}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
             className={`input ${leftIcon ? 'pl-9' : ''} ${error ? 'border-red-400 focus:ring-red-400/20' : ''} ${className}`}
             {...props}
           />
         </div>
-        {error && <p className="mt-1.5 text-xs text-red-500">{error}</p>}
+        {error && <p id={errorId} className="mt-1.5 text-xs text-red-500">{error}</p>}
       </div>
     );
   }
