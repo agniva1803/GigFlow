@@ -289,9 +289,9 @@ const definition = {
       get: {
         tags: ['Tasks'],
         summary: 'List follow-ups',
-        description: 'state: open | overdue | today | done | all. `today` needs dayStart and dayEnd (the client supplies its own local-day bounds). scope=all is admin-only. Tasks on leads you cannot see are never returned.',
+        description: 'state: open | overdue | today | upcoming | done | all. The three open buckets never overlap: overdue = due before now, today = due from now to the end of the viewer\'s day, upcoming = due after that. `today` needs dayStart and dayEnd, `upcoming` needs dayEnd (the client supplies its own local-day bounds). `done` is newest completion first. scope=all is admin-only. Tasks on leads you cannot see are never returned.',
         parameters: [
-          { name: 'state', in: 'query', schema: { type: 'string', enum: ['open', 'overdue', 'today', 'done', 'all'] } },
+          { name: 'state', in: 'query', schema: { type: 'string', enum: ['open', 'overdue', 'today', 'upcoming', 'done', 'all'] } },
           { name: 'scope', in: 'query', schema: { type: 'string', enum: ['mine', 'all'] } },
           { name: 'dayStart', in: 'query', schema: { type: 'string', format: 'date-time' } },
           { name: 'dayEnd', in: 'query', schema: { type: 'string', format: 'date-time' } },
@@ -302,7 +302,7 @@ const definition = {
     '/tasks/summary': {
       get: {
         tags: ['Tasks'],
-        summary: 'Counts for the sidebar badge: open, overdue, dueToday',
+        summary: 'Counts for the sidebar badge: open, overdue, dueToday, upcoming (open = overdue + dueToday + upcoming)',
         parameters: [{ name: 'dayEnd', in: 'query', schema: { type: 'string', format: 'date-time' } }],
         responses: { '200': { description: 'Counts' } },
       },
