@@ -1,5 +1,7 @@
 import rateLimit, { RateLimitRequestHandler } from 'express-rate-limit';
+import { Request } from 'express';
 import { AppConfig } from '../config/env';
+import { AuthRequest } from '../types';
 
 export interface RateLimiters {
   /** Login/register: the highest-value brute-force target. */
@@ -8,6 +10,8 @@ export interface RateLimiters {
   apiLimiter: RateLimitRequestHandler;
   /** Bulk import: up to 500 DB writes per request. */
   bulkImportLimiter: RateLimitRequestHandler;
+  /** AI chat: each call can cost money, so it is limited per signed-in user (not per IP). */
+  aiLimiter: RateLimitRequestHandler;
 }
 
 /**
@@ -29,6 +33,15 @@ export const createRateLimiters = (cfg: AppConfig['rateLimit']): RateLimiters =>
     standardHeaders: true,
     legacyHeaders: false,
     message: { success: false, message: 'Too many requests. Please slow down.' },
+  }),
+  aiLimiter: rateLimit({
+    windowMs: 10 * 60 * 1000,
+    limit: cfg.aiMax,
+    standardHeaders: true,
+    legacyHeaders: false,
+    // Mounted after authenticate, so a user id always exists; the IP fallback is never expected to be used.
+    keyGenerator: (req: Request) => (req as AuthRequest).user?.id ?? 'anonymous',
+    message: { success: false, message: 'Too many Copilot requests. Please wait a few minutes.' },
   }),
   bulkImportLimiter: rateLimit({
     windowMs: 60 * 60 * 1000,

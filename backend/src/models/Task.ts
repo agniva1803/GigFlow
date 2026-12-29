@@ -10,6 +10,8 @@ export interface ITask extends Document {
   createdBy: Types.ObjectId;
   completedAt?: Date | null;
   completedBy?: Types.ObjectId | null;
+  /** Set when the task was created by approving an AI proposal. Unique: one approval can only ever make one task. */
+  sourceAction?: Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -24,6 +26,7 @@ const taskSchema = new Schema<ITask>(
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     completedAt: { type: Date, default: null },
     completedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    sourceAction: { type: Schema.Types.ObjectId, ref: 'PendingAction' },
   },
   { timestamps: true }
 );
@@ -31,6 +34,8 @@ const taskSchema = new Schema<ITask>(
 // "My open tasks, soonest due first" is the hot query; per-lead lists the second.
 taskSchema.index({ assignedTo: 1, completedAt: 1, dueAt: 1 });
 taskSchema.index({ lead: 1, dueAt: 1 });
+// Exactly-once guarantee for approved AI proposals, independent of how atomic the claim step is.
+taskSchema.index({ sourceAction: 1 }, { unique: true, sparse: true });
 
 const Task = mongoose.model<ITask>('Task', taskSchema);
 export default Task;

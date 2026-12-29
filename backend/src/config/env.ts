@@ -38,6 +38,19 @@ const envSchema = z.object({
   RATE_LIMIT_AUTH_MAX: optionalInt(20, 1, 100000),
   RATE_LIMIT_API_MAX: optionalInt(300, 1, 100000),
   RATE_LIMIT_BULK_MAX: optionalInt(10, 1, 100000),
+
+  // ---- AI Copilot (all optional: without a key the copilot is simply disabled) ----
+  ANTHROPIC_API_KEY: z.preprocess(emptyToUndefined, z.string().min(20).optional()),
+  AI_MODEL: z.preprocess(emptyToUndefined, z.string().min(3).max(100).default('claude-sonnet-5-5')),
+  AI_MAX_STEPS: optionalInt(6, 1, 12),
+  AI_STEP_TIMEOUT_MS: optionalInt(30000, 1000, 120000),
+  AI_TOTAL_TIMEOUT_MS: optionalInt(90000, 2000, 300000),
+  AI_MAX_OUTPUT_TOKENS: optionalInt(1500, 100, 8000),
+  AI_DAILY_TOKEN_LIMIT: optionalInt(200000, 1000, 100000000),
+  AI_RATE_LIMIT_MAX: optionalInt(20, 1, 10000),
+  // Optional $/million-token prices for the cost estimate. Not hard-coded: prices change.
+  AI_PRICE_INPUT_PER_MTOK: z.preprocess(emptyToUndefined, z.coerce.number().min(0).max(10000).optional()),
+  AI_PRICE_OUTPUT_PER_MTOK: z.preprocess(emptyToUndefined, z.coerce.number().min(0).max(10000).optional()),
 });
 
 export interface AppConfig {
@@ -49,7 +62,19 @@ export interface AppConfig {
   jwtExpiresIn: string;
   corsOrigins: string[];
   trustProxy: number;
-  rateLimit: { windowMs: number; authMax: number; apiMax: number; bulkMax: number };
+  rateLimit: { windowMs: number; authMax: number; apiMax: number; bulkMax: number; aiMax: number };
+  ai: {
+    enabled: boolean;
+    apiKey?: string;
+    model: string;
+    maxSteps: number;
+    stepTimeoutMs: number;
+    totalTimeoutMs: number;
+    maxOutputTokens: number;
+    dailyTokenLimit: number;
+    priceInputPerMTok?: number;
+    priceOutputPerMTok?: number;
+  };
 }
 
 export class ConfigError extends Error {
@@ -127,6 +152,19 @@ export const parseEnv = (env: NodeJS.ProcessEnv = process.env): AppConfig => {
       authMax: e.RATE_LIMIT_AUTH_MAX,
       apiMax: e.RATE_LIMIT_API_MAX,
       bulkMax: e.RATE_LIMIT_BULK_MAX,
+      aiMax: e.AI_RATE_LIMIT_MAX,
+    },
+    ai: {
+      enabled: !!e.ANTHROPIC_API_KEY,
+      apiKey: e.ANTHROPIC_API_KEY,
+      model: e.AI_MODEL,
+      maxSteps: e.AI_MAX_STEPS,
+      stepTimeoutMs: e.AI_STEP_TIMEOUT_MS,
+      totalTimeoutMs: e.AI_TOTAL_TIMEOUT_MS,
+      maxOutputTokens: e.AI_MAX_OUTPUT_TOKENS,
+      dailyTokenLimit: e.AI_DAILY_TOKEN_LIMIT,
+      priceInputPerMTok: e.AI_PRICE_INPUT_PER_MTOK,
+      priceOutputPerMTok: e.AI_PRICE_OUTPUT_PER_MTOK,
     },
   };
 };

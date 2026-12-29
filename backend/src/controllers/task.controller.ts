@@ -8,68 +8,13 @@ import { sendSuccess } from '../utils/response';
 import { AppError, asyncHandler } from '../utils/errors';
 import { Actor, leadAccess, visibilityFilter } from '../policies/leadAccess';
 import { taskAccess } from '../policies/taskAccess';
+import { visibleTasks, MAX_SCAN, createFollowUp, parseTitle, parseNotes, parseDue, fmt, POPULATE, loadLead, loadVisibleLead, resolveTaskAssignee } from '../services/tasks';
 import { logActivity } from '../utils/activityLogger';
 import { TaskListQuery } from '../schemas/taskQuery';
 
 const actorOf = (req: AuthRequest): Actor => {
   if (!req.user) throw new AppError(401, 'Authentication required');
   return req.user;
-};
-
-const MAX_FUTURE_MS = 5 * 365 * 24 * 3600 * 1000;
-
-const parseTitle = (v: unknown): string => {
-  if (typeof v !== 'string' || v.trim().length === 0 || v.trim().length > 200) {
-    throw new AppError(400, 'title must be a non-empty string up to 200 characters');
-  }
-  return v.trim();
-};
-const parseNotes = (v: unknown): string | undefined => {
-  if (v === undefined || v === null || v === '') return undefined;
-  if (typeof v !== 'string' || v.length > 500) throw new AppError(400, 'notes must be a string up to 500 characters');
-  return v.trim();
-};
-const parseDue = (v: unknown): Date => {
-  const d = typeof v === 'string' ? new Date(v) : null;
-  if (!d || Number.isNaN(d.getTime())) throw new AppError(400, 'dueAt must be an ISO date-time');
-  if (d.getTime() > Date.now() + MAX_FUTURE_MS) throw new AppError(400, 'dueAt is too far in the future');
-  if (d.getTime() < Date.UTC(2000, 0, 1)) throw new AppError(400, 'dueAt is not a plausible date');
-  return d;
-};
-const fmt = (d: Date) => d.toISOString().slice(0, 10);
-
-const POPULATE = [
-  { path: 'lead', select: 'name status deletedAt' },
-  { path: 'assignedTo', select: 'name email' },
-  { path: 'createdBy', select: 'name' },
-];
-
-const loadLead = async (id: string) => {
-  const lead = await Lead.findById(id);
-  if (!lead) throw new AppError(404, 'Lead not found');
-  return lead;
-};
-
-/** Lead must exist and be visible to the actor; a trashed lead is a 404 to outsiders. */
-const loadVisibleLead = async (id: string, actor: Actor) => {
-  const lead = await loadLead(id);
-  if (!leadAccess.canView(actor, lead)) {
-    throw lead.deletedAt ? new AppError(404, 'Lead not found') : new AppError(403, 'Access denied');
-  }
-  return lead;
-};
-
-const resolveTaskAssignee = async (actor: Actor, lead: Awaited<ReturnType<typeof loadLead>>, requested: unknown): Promise<string> => {
-  if (requested === undefined || requested === null || requested === '') return actor.id;
-  if (typeof requested !== 'string' || !Types.ObjectId.isValid(requested)) throw new AppError(400, 'assignedTo must be a valid user id');
-  if (requested === actor.id) return actor.id;
-  if (actor.role !== 'admin') throw new AppError(403, 'You can only assign follow-ups to yourself');
-  const target = await User.findById(requested).select('role');
-  if (!target) throw new AppError(400, 'Assigned user does not exist');
-  if (!taskAccess.canAssignTo(actor, { id: target._id.toString(), role: target.role }, lead)) {
-    throw new AppError(400, 'That user cannot see this lead, so they cannot be given a follow-up on it');
-  }
-  return target._id.toString();
 };
 
 export const listLeadTasks = asyncHandler<AuthRequest>(async (req, res: Response) => {
@@ -79,24 +24,7 @@ export const listLeadTasks = asyncHandler<AuthRequest>(async (req, res: Response
 });
 
 export const createTask = asyncHandler<AuthRequest>(async (req, res: Response) => {
-  const actor = actorOf(req);
-  const lead = await loadVisibleLead(req.params['id'] as string, actor);
-  if (!taskAccess.canCreate(actor, lead)) throw new AppError(lead.deletedAt ? 409 : 403, lead.deletedAt ? 'Lead is in the trash' : 'Access denied');
-
-  const body = req.body as Record<string, unknown>;
-  const title = parseTitle(body['title']);
-  const dueAt = parseDue(body['dueAt']);
-  const notes = parseNotes(body['notes']);
-  const assignedTo = await resolveTaskAssignee(actor, lead, body['assignedTo']);
-
-  const task = await Task.create({ lead: lead._id, title, notes, dueAt, assignedTo, createdBy: actor.id });
-  await logActivity({
-    leadId: lead._id,
-    actorId: actor.id,
-    action: 'task_added',
-    message: `Follow-up added: "${title}" (due ${fmt(dueAt)})`,
-  });
-  await task.populate(POPULATE);
+  const { task } = await createFollowUp(actorOf(req), req.params['id'] as string, req.body as Record<string, unknown>);
   sendSuccess(res, task, 'Follow-up created', 201);
 });
 
@@ -163,21 +91,6 @@ export const deleteTask = asyncHandler<AuthRequest>(async (req, res: Response) =
  * returned if its lead is currently visible to the caller (so reassigning or
  * trashing a lead takes its follow-ups out of the previous person's list).
  */
-const MAX_SCAN = 500;
-
-const visibleTasks = async (actor: Actor, filter: Record<string, unknown>, limit: number) => {
-  const candidates = await Task.find(filter).sort({ dueAt: 1 }).limit(MAX_SCAN).lean();
-  const leadIds = [...new Set(candidates.map((t) => String(t.lead)))].map((id) => new Types.ObjectId(id));
-  const visible = await Lead.find({ $and: [{ _id: trusted({ $in: leadIds }) }, visibilityFilter(actor)] })
-    .select('name status')
-    .lean();
-  const byId = new Map(visible.map((l) => [String(l._id), l]));
-  return candidates
-    .filter((t) => byId.has(String(t.lead)))
-    .slice(0, limit)
-    .map((t) => ({ ...t, lead: byId.get(String(t.lead)) }));
-};
-
 export const listTasks = asyncHandler<AuthRequest>(async (req, res: Response) => {
   const actor = actorOf(req);
   const q = res.locals.query as TaskListQuery;

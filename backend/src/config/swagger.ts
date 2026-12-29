@@ -315,6 +315,53 @@ const definition = {
     '/analytics/team': {
       get: { tags: ['Analytics'], summary: 'Per-person results (admin)', responses: { '200': { description: 'Team rows' }, '403': { description: 'Admin only' } } },
     },
+    '/ai/status': {
+      get: { tags: ['AI Copilot'], summary: 'Is the Copilot configured, and how much of your daily token budget is used', responses: { '200': { description: 'enabled, model, dailyTokenLimit, tokensUsedToday' } } },
+    },
+    '/ai/chat': {
+      post: {
+        tags: ['AI Copilot'],
+        summary: 'Ask the Copilot about your pipeline',
+        description:
+          'Runs a bounded tool loop under YOUR permissions. Read tools search leads, show a lead or its activity, report pipeline metrics and list overdue follow-ups. The Copilot can draft a follow-up email (returned as text, never sent) and PROPOSE a follow-up task; a proposal does nothing until you approve it via /ai/actions/{id}/approve. It cannot send email or delete anything. `history` is plain text only, alternating user/assistant, starting with user. Lead text is treated as untrusted data. Rate-limited per user; subject to a rolling daily token cap.',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['message'],
+                properties: {
+                  message: { type: 'string', maxLength: 2000 },
+                  history: { type: 'array', maxItems: 20, items: { type: 'object', required: ['role', 'content'], properties: { role: { type: 'string', enum: ['user', 'assistant'] }, content: { type: 'string', maxLength: 4000 } } } },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'answer, outcome, trace (tool names only), drafts, pendingActions, usage' },
+          '400': { description: 'Invalid body or history' },
+          '429': { description: 'Rate limit or daily token budget reached' },
+          '503': { description: 'Copilot not configured on this server' },
+        },
+      },
+    },
+    '/ai/actions/pending': {
+      get: { tags: ['AI Copilot'], summary: 'Your unexpired proposals waiting for approval', responses: { '200': { description: 'Pending actions' } } },
+    },
+    '/ai/actions/{id}/approve': {
+      post: {
+        tags: ['AI Copilot'],
+        summary: 'Approve a proposal and carry it out as you',
+        description: 'Only the user the proposal was made for can approve it. Permissions are re-checked now, so a lead you lost access to or that was trashed since is refused. Approving twice creates one task.',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Approved; resultId is the created follow-up' }, '404': { description: 'Not found, or not yours' }, '409': { description: 'Already decided' }, '410': { description: 'Expired' } },
+      },
+    },
+    '/ai/actions/{id}/reject': {
+      post: { tags: ['AI Copilot'], summary: 'Reject a proposal', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Rejected' }, '404': { description: 'Not found, or not yours' }, '409': { description: 'Already decided' } } },
+    },
     '/leads/{id}/restore': {
       post: {
         tags: ['Leads'],

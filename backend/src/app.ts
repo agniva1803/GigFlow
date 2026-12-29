@@ -8,6 +8,8 @@ import { createLeadRouter } from './routes/lead.routes';
 import { createStageRouter } from './routes/stage.routes';
 import { createTaskRouter } from './routes/task.routes';
 import { createAnalyticsRouter } from './routes/analytics.routes';
+import { createAiRouter } from './routes/ai.routes';
+import { AnthropicLlm, LlmClient } from './services/ai/llm';
 import { notFound, errorHandler } from './middleware/errorHandler';
 import { createRateLimiters } from './middleware/rateLimiter';
 import { swaggerSpec } from './config/swagger';
@@ -18,7 +20,12 @@ import { AppConfig, getConfig } from './config/env';
  * no import-time side effects — so a bad config produces a readable error in
  * server.ts, and tests can build isolated apps.
  */
-export const createApp = (cfg: AppConfig = getConfig()): Express => {
+export interface AppDeps {
+  /** Inject a fake model in tests. Default: the real Anthropic client when ANTHROPIC_API_KEY is set. */
+  llm?: LlmClient | null;
+}
+
+export const createApp = (cfg: AppConfig = getConfig(), deps: AppDeps = {}): Express => {
   const app = express();
   const limiters = createRateLimiters(cfg.rateLimit);
 
@@ -55,6 +62,8 @@ export const createApp = (cfg: AppConfig = getConfig()): Express => {
   app.use('/api/stages', createStageRouter());
   app.use('/api/tasks', createTaskRouter());
   app.use('/api/analytics', createAnalyticsRouter());
+  const llm = deps.llm !== undefined ? deps.llm : cfg.ai.apiKey ? new AnthropicLlm(cfg.ai.apiKey) : null;
+  app.use('/api/ai', createAiRouter(cfg, llm, limiters));
 
   app.use(notFound);
   app.use(errorHandler);

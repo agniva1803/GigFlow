@@ -22,3 +22,7 @@ services:
       # One proxy hop (Render's load balancer): correct client IPs for rate limiting.
       - key: TRUST_PROXY
         value: 1
+      # Optional AI Copilot. Add ANTHROPIC_API_KEY by hand in the Render dashboard (never commit it);
+      # without it the Copilot page shows "not switched on". Tunables are in backend/.env.example.
+      - key: ANTHROPIC_API_KEY
+        sync: false
