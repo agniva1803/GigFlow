@@ -82,7 +82,9 @@ export type ActivityAction =
   | 'updated'
   | 'deleted'
   | 'restored'
-  | 'note_added';
+  | 'note_added'
+  | 'task_added'
+  | 'task_completed';
 
 export interface IActivity extends Document {
   _id: Types.ObjectId;

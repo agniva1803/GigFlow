@@ -6,6 +6,8 @@ import swaggerUi from 'swagger-ui-express';
 import { createAuthRouter } from './routes/auth.routes';
 import { createLeadRouter } from './routes/lead.routes';
 import { createStageRouter } from './routes/stage.routes';
+import { createTaskRouter } from './routes/task.routes';
+import { createAnalyticsRouter } from './routes/analytics.routes';
 import { notFound, errorHandler } from './middleware/errorHandler';
 import { createRateLimiters } from './middleware/rateLimiter';
 import { swaggerSpec } from './config/swagger';
@@ -51,6 +53,8 @@ export const createApp = (cfg: AppConfig = getConfig()): Express => {
   app.use('/api/auth', createAuthRouter(limiters));
   app.use('/api/leads', createLeadRouter(limiters));
   app.use('/api/stages', createStageRouter());
+  app.use('/api/tasks', createTaskRouter());
+  app.use('/api/analytics', createAnalyticsRouter());
 
   app.use(notFound);
   app.use(errorHandler);

@@ -33,3 +33,11 @@ export const delLead = (u: TestUser, id: string) => request(app).delete(`/api/le
 export const restoreLead = (u: TestUser, id: string) => request(app).post(`/api/leads/${id}/restore`).set(auth(u));
 export const getLead = (u: TestUser, id: string) => request(app).get(`/api/leads/${id}`).set(auth(u));
 export const getActivity = (u: TestUser, id: string) => request(app).get(`/api/leads/${id}/activity`).set(auth(u));
+
+export const iso = (offsetHours: number): string => new Date(Date.now() + offsetHours * 3600 * 1000).toISOString();
+export const addTask = (u: TestUser, leadId: string, body: Record<string, unknown> = {}) =>
+  request(app)
+    .post(`/api/leads/${leadId}/tasks`)
+    .set(auth(u))
+    .send({ title: 'Call back', dueAt: iso(24), ...body });
+export const listTasks = (u: TestUser, qs = '') => request(app).get(`/api/tasks${qs}`).set(auth(u));
