@@ -136,7 +136,7 @@ describe('transport and headers', () => {
 
 describe('rate limiting', () => {
   const limitedApp = () =>
-    createApp({ ...getConfig(), rateLimit: { windowMs: 60_000, authMax: 3, apiMax: 1000, bulkMax: 2 } });
+    createApp({ ...getConfig(), rateLimit: { windowMs: 60_000, authMax: 3, apiMax: 1000, bulkMax: 2, aiMax: 5 } });
 
   it('throttles repeated auth attempts with 429', async () => {
     const a = limitedApp();
@@ -159,7 +159,7 @@ describe('rate limiting', () => {
   });
 
   it('keys on the client IP behind a proxy (X-Forwarded-For) only when a proxy hop is trusted', async () => {
-    const trusted = createApp({ ...getConfig(), trustProxy: 1, rateLimit: { windowMs: 60_000, authMax: 2, apiMax: 1000, bulkMax: 2 } });
+    const trusted = createApp({ ...getConfig(), trustProxy: 1, rateLimit: { windowMs: 60_000, authMax: 2, apiMax: 1000, bulkMax: 2, aiMax: 5 } });
     const login = (ip: string) =>
       request(trusted).post('/api/auth/login').set('X-Forwarded-For', ip).send({ email: 'x@example.com', password: 'password1' });
     await login('203.0.113.1');
