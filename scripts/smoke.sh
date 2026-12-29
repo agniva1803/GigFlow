@@ -45,6 +45,10 @@ check "API docs are served (/api-docs.json is OpenAPI)" "curl -s --max-time 30 '
 
 check "web app serves its page" "curl -s --max-time 30 '$WEB/' | grep -qi '<div id=\"root\"'"
 check "a deep link reloads the SPA (GET /leads -> 200, not 404)" "[ \"\$(code '$WEB/leads')\" = 200 ]"
+webh="$(curl -s -D - -o /dev/null --max-time 30 "$WEB/" | tr -d '\r')"
+check "web app sends a Content-Security-Policy that allows only its own scripts" "echo \"\$webh\" | grep -i '^content-security-policy:' | grep -q \"script-src 'self';\""
+check "web app refuses to be framed (X-Frame-Options)" "echo \"\$webh\" | grep -qi '^x-frame-options: *deny'"
+check "web app sends X-Content-Type-Options: nosniff" "echo \"\$webh\" | grep -qi '^x-content-type-options: *nosniff'"
 
 echo
 if [ $fail = 0 ]; then echo "All smoke checks passed."; else echo "Some smoke checks FAILED."; fi
