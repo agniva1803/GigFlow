@@ -784,6 +784,7 @@ The full audit, with a regression test named for every fix, is in
 - **Browser hardening:** the Vercel site sends a Content-Security-Policy (no inline or
   third-party scripts), `X-Frame-Options: DENY` and related headers; the browser tests
   check they are enforced. See [docs/SECURITY.md](docs/SECURITY.md).
+- **Accessibility:** scanned with axe-core on 11 screens at five widths in both themes (0 violations after fixes) and guarded by browser tests; see [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) for what was and was not checked.
 - **Known gap:** the JWT is stored in `localStorage` and logout is client-side only. There is
   no XSS sink in the code today, but an HttpOnly-cookie design is the stronger option. The
   trade-offs and a recommendation are written up in [docs/SECURITY.md](docs/SECURITY.md); the

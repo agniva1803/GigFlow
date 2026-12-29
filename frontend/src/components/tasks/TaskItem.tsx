@@ -46,7 +46,7 @@ export const TaskItem = ({ task, showLead = true, busy, onToggle, onDelete }: Ta
             </span>
           )}
           {showLead && lead && (
-            <Link to={`/leads/${lead._id}`} className="hover:underline text-brand-600 dark:text-brand-400">{lead.name}</Link>
+            <Link to={`/leads/${lead._id}`} className="hover:underline text-brand-700 dark:text-brand-400">{lead.name}</Link>
           )}
           {assignee && <span style={{ color: 'var(--text-muted)' }}>{assignee}</span>}
         </div>

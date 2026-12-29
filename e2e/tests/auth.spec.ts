@@ -23,7 +23,7 @@ test.describe('authentication and roles', () => {
     await expect(page).toHaveURL(/\/register/);
     await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'password');
     await expect(page.getByTestId('rule-length')).toHaveAttribute('data-met', 'false');
-    await expect(page.locator('p.text-red-500')).toBeVisible();
+    await expect(page.locator('p[id$="-error"]')).toBeVisible();
   });
 
   test('the sign-up form shows the password rules and ticks them off as you type', async ({ page }) => {

@@ -49,7 +49,7 @@ export const LoginPage = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: 'var(--bg-primary)' }}>
+    <main className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: 'var(--bg-primary)' }}>
       {/* Background decoration */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute -top-40 -right-40 w-96 h-96 bg-brand-500/10 rounded-full blur-3xl" />
@@ -106,13 +106,13 @@ export const LoginPage = () => {
 
           <p className="text-center text-sm mt-5" style={{ color: 'var(--text-muted)' }}>
             Don't have an account?{' '}
-            <Link to="/register" className="text-brand-600 dark:text-brand-400 font-medium hover:underline">
+            <Link to="/register" className="text-brand-700 dark:text-brand-400 font-medium hover:underline">
               Create one
             </Link>
           </p>
         </div>
 
       </div>
-    </div>
+    </main>
   );
 };

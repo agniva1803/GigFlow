@@ -144,7 +144,7 @@ export const BulkImportModal = ({ onSuccess }: BulkImportModalProps) => {
 
       <button
         onClick={downloadSample}
-        className="inline-flex items-center gap-1.5 text-xs text-brand-600 dark:text-brand-400 hover:underline"
+        className="inline-flex items-center gap-1.5 text-xs text-brand-700 dark:text-brand-400 hover:underline"
       >
         <Download className="w-3.5 h-3.5" />
         Download sample CSV

@@ -71,7 +71,7 @@ const StageForm = ({ stage, onDone }: { stage?: Stage; onDone: () => void }) => 
           Won and Lost stages feed the win-rate numbers on the dashboard.
         </p>
       </div>
-      {error && <p className="text-sm text-red-500" role="alert">{error}</p>}
+      {error && <p className="text-sm text-red-600 dark:text-red-400" role="alert">{error}</p>}
       <div className="flex gap-3">
         <Button type="button" variant="secondary" className="flex-1" onClick={onDone}>Cancel</Button>
         <Button type="submit" className="flex-1" isLoading={save.isPending}>{stage ? 'Save' : 'Add stage'}</Button>

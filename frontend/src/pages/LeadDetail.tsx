@@ -77,7 +77,7 @@ export const LeadDetailPage = () => {
     return (
       <div className="text-center py-16">
         <p style={{ color: 'var(--text-secondary)' }}>Lead not found.</p>
-        <Link to="/leads" className="text-brand-600 dark:text-brand-400 text-sm hover:underline mt-2 inline-block">
+        <Link to="/leads" className="text-brand-700 dark:text-brand-400 text-sm hover:underline mt-2 inline-block">
           Back to leads
         </Link>
       </div>
@@ -104,7 +104,7 @@ export const LeadDetailPage = () => {
           <div className="card p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
               <div className="flex items-center gap-3 min-w-0 flex-1">
-                <div className="w-12 h-12 rounded-full bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center text-lg font-bold text-brand-600 dark:text-brand-400 flex-shrink-0">
+                <div className="w-12 h-12 rounded-full bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center text-lg font-bold text-brand-700 dark:text-brand-400 flex-shrink-0">
                   {lead.name[0]?.toUpperCase()}
                 </div>
                 <div className="min-w-0">

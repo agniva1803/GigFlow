@@ -85,7 +85,7 @@ export const ProposalCard = ({ id, summary, expiresAt }: Props) => {
           </span>
         </div>
       )}
-      {state === 'approved' && <p className="mt-2 text-sm font-medium text-emerald-600 dark:text-emerald-400">Approved — the follow-up was created.</p>}
+      {state === 'approved' && <p className="mt-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">Approved — the follow-up was created.</p>}
       {state === 'rejected' && <p className="mt-2 text-sm" style={{ color: 'var(--text-muted)' }}>Rejected. Nothing was created.</p>}
       {state === 'failed' && <p className="mt-2 text-sm text-red-600 dark:text-red-400" role="alert">{error}</p>}
     </div>

@@ -132,6 +132,7 @@ const Column = ({ stage, leads, total, canShowMore, atCeiling, onShowMore, busy,
   return (
     <section
       ref={setNodeRef}
+      role="group"
       aria-label={`${stage.label} stage`}
       data-testid={`column-${stage.key}`}
       className={`flex-shrink-0 w-72 rounded-2xl border p-2.5 flex flex-col gap-2 transition-colors ${isOver ? `${style.ring} bg-brand-50/50 dark:bg-brand-900/10` : ''}`}
@@ -139,7 +140,7 @@ const Column = ({ stage, leads, total, canShowMore, atCeiling, onShowMore, busy,
     >
       <header className="flex items-center gap-2 px-1.5 py-1">
         <span className={`w-2.5 h-2.5 rounded-full ${style.dot}`} />
-        <h3 className="text-sm font-semibold flex-1 truncate" style={{ color: 'var(--text-primary)', fontFamily: 'inherit' }}>{stage.label}</h3>
+        <h2 className="text-sm font-semibold flex-1 truncate" style={{ color: 'var(--text-primary)', fontFamily: 'inherit' }}>{stage.label}</h2>
         <span
           className="text-xs font-mono px-1.5 py-0.5 rounded-full"
           style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-muted)' }}

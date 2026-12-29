@@ -66,7 +66,7 @@ export const AddTaskForm = ({ leadId }: { leadId: string }) => {
           Add
         </Button>
       </div>
-      {error && <p className="text-xs text-red-500" role="alert">{error}</p>}
+      {error && <p className="text-xs text-red-600 dark:text-red-400" role="alert">{error}</p>}
     </form>
   );
 };
