@@ -9,8 +9,10 @@ import { StatusBadge, SourceBadge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { LeadForm } from './LeadForm';
+import { showLeadDeletedToast } from './UndoDeleteToast';
 import { SkeletonRow } from '../ui/Skeleton';
 import { useAuthStore } from '../../store/authStore';
+import { canEditLead, canDeleteLead } from '../../lib/leadAccess';
 
 interface LeadTableProps {
   leads: Lead[];
@@ -27,10 +29,13 @@ export const LeadTable = ({ leads, isLoading, pagination, onPageChange }: LeadTa
 
   const deleteMutation = useMutation({
     mutationFn: leadsApi.deleteLead,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['leads'] });
-      queryClient.invalidateQueries({ queryKey: ['lead-stats'] });
-      toast.success('Lead deleted');
+    onSuccess: (_data, leadId) => {
+      const refresh = () => {
+        queryClient.invalidateQueries({ queryKey: ['leads'] });
+        queryClient.invalidateQueries({ queryKey: ['lead-stats'] });
+      };
+      refresh();
+      showLeadDeletedToast(leadId, refresh);
       setDeletingId(null);
     },
     onError: () => {
@@ -39,12 +44,7 @@ export const LeadTable = ({ leads, isLoading, pagination, onPageChange }: LeadTa
     },
   });
 
-  const canModifyLead = (lead: Lead) => {
-    if (user?.role === 'admin') return true;
-    const createdById =
-      typeof lead.createdBy === 'object' ? lead.createdBy._id : lead.createdBy;
-    return createdById === user?.id;
-  };
+  const canModifyLead = (lead: Lead) => canEditLead(user, lead);
 
   const formatDate = (dateStr: string) =>
     new Date(dateStr).toLocaleDateString('en-IN', {
@@ -105,12 +105,12 @@ export const LeadTable = ({ leads, isLoading, pagination, onPageChange }: LeadTa
                     <td className="px-4 py-3">
                       {canModifyLead(lead) ? (
                         <div className="flex items-center gap-1">
-                          <button onClick={() => setEditingLead(lead)} className="p-1.5 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/20 hover:text-brand-600 transition-colors" style={{ color: 'var(--text-muted)' }} title="Edit lead">
+                          <button onClick={() => setEditingLead(lead)} className="p-1.5 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/20 hover:text-brand-600 transition-colors" style={{ color: 'var(--text-muted)' }} title="Edit lead" aria-label="Edit lead">
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
-                          <button onClick={() => setDeletingId(lead._id)} className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-500 transition-colors" style={{ color: 'var(--text-muted)' }} title="Delete lead">
+                          {canDeleteLead(user, lead) && (<button onClick={() => setDeletingId(lead._id)} className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-500 transition-colors" style={{ color: 'var(--text-muted)' }} title="Delete lead" aria-label="Delete lead">
                             <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          </button>)}
                         </div>
                       ) : (
                         <span className="text-xs" style={{ color: 'var(--text-muted)' }}>-</span>
@@ -139,9 +139,9 @@ export const LeadTable = ({ leads, isLoading, pagination, onPageChange }: LeadTa
         {editingLead && <LeadForm lead={editingLead} onSuccess={() => setEditingLead(null)} />}
       </Modal>
 
-      <Modal isOpen={!!deletingId} onClose={() => setDeletingId(null)} title="Delete Lead" size="sm">
+      <Modal isOpen={!!deletingId} onClose={() => setDeletingId(null)} title="Delete lead" size="sm">
         <div className="space-y-4">
-          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Are you sure you want to delete this lead? This action cannot be undone.</p>
+          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Move this lead to the trash? Its activity history is kept and you can undo this right after.</p>
           <div className="flex gap-3">
             <Button variant="secondary" onClick={() => setDeletingId(null)} className="flex-1">Cancel</Button>
             <Button variant="danger" className="flex-1" isLoading={deleteMutation.isPending} onClick={() => deletingId && deleteMutation.mutate(deletingId)}>Delete</Button>

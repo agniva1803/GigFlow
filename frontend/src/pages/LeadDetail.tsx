@@ -9,7 +9,12 @@ import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { LeadForm } from '../components/leads/LeadForm';
 import { ActivityTimeline } from '../components/leads/ActivityTimeline';
+import { showLeadDeletedToast } from '../components/leads/UndoDeleteToast';
 import { useAuthStore } from '../store/authStore';
+import { canEditLead, canDeleteLead } from '../lib/leadAccess';
+import { LeadTasks } from '../components/tasks/LeadTasks';
+import { useStages } from '../hooks/useStages';
+import { daysSince } from '../lib/stageStyle';
 
 const formatDate = (dateStr: string) =>
   new Date(dateStr).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
@@ -36,10 +41,13 @@ export const LeadDetailPage = () => {
 
   const deleteMutation = useMutation({
     mutationFn: leadsApi.deleteLead,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['leads'] });
-      queryClient.invalidateQueries({ queryKey: ['lead-stats'] });
-      toast.success('Lead deleted');
+    onSuccess: (_data, leadId) => {
+      const refresh = () => {
+        queryClient.invalidateQueries({ queryKey: ['leads'] });
+        queryClient.invalidateQueries({ queryKey: ['lead-stats'] });
+      };
+      refresh();
+      showLeadDeletedToast(leadId, refresh);
       navigate('/leads');
     },
     onError: () => toast.error('Failed to delete lead'),
@@ -48,10 +56,9 @@ export const LeadDetailPage = () => {
   const lead = leadRes?.data;
   const activity = activityRes?.data ?? [];
 
-  const canModify =
-    !!lead &&
-    (user?.role === 'admin' ||
-      (typeof lead.createdBy === 'object' ? lead.createdBy._id : lead.createdBy) === user?.id);
+  const canModify = !!lead && canEditLead(user, lead);
+  const canRemove = !!lead && canDeleteLead(user, lead);
+  const { stageOf } = useStages();
 
   if (isLeadLoading) {
     return (
@@ -93,7 +100,7 @@ export const LeadDetailPage = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Main info card */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="card p-6">
+          <div className="card p-5 sm:p-6">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 rounded-full bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center text-lg font-bold text-brand-600 dark:text-brand-400 flex-shrink-0">
@@ -120,9 +127,11 @@ export const LeadDetailPage = () => {
                     <Pencil className="w-3.5 h-3.5" />
                     Edit
                   </Button>
-                  <Button variant="danger" size="sm" onClick={() => setIsDeleteOpen(true)}>
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </Button>
+                  {canRemove && (
+                    <Button variant="danger" size="sm" onClick={() => setIsDeleteOpen(true)} aria-label="Delete lead">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  )}
                 </div>
               )}
             </div>
@@ -130,6 +139,14 @@ export const LeadDetailPage = () => {
             <div className="flex items-center gap-2 mt-4">
               <StatusBadge status={lead.status} />
               <SourceBadge source={lead.source} />
+              {stageOf(lead.status).kind === 'open' && (
+                <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                  · {(() => {
+                    const d = daysSince(lead.stageEnteredAt ?? lead.createdAt);
+                    return d === 0 ? 'moved here today' : `${d} day${d > 1 ? 's' : ''} in this stage`;
+                  })()}
+                </span>
+              )}
             </div>
 
             {lead.notes && (
@@ -138,7 +155,7 @@ export const LeadDetailPage = () => {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-4 mt-5 pt-5 border-t text-sm" style={{ borderColor: 'var(--border)' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5 pt-5 border-t text-sm" style={{ borderColor: 'var(--border)' }}>
               <div>
                 <p style={{ color: 'var(--text-muted)' }}>Created by</p>
                 <p className="font-medium mt-0.5" style={{ color: 'var(--text-primary)' }}>{createdByName}</p>
@@ -157,6 +174,8 @@ export const LeadDetailPage = () => {
               </div>
             </div>
           </div>
+
+          <LeadTasks leadId={lead._id} canAdd={canModify && !lead.deletedAt} />
         </div>
 
         {/* Activity timeline */}
@@ -182,10 +201,10 @@ export const LeadDetailPage = () => {
         />
       </Modal>
 
-      <Modal isOpen={isDeleteOpen} onClose={() => setIsDeleteOpen(false)} title="Delete Lead" size="sm">
+      <Modal isOpen={isDeleteOpen} onClose={() => setIsDeleteOpen(false)} title="Delete lead" size="sm">
         <div className="space-y-4">
           <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-            Are you sure you want to delete this lead? This action cannot be undone.
+            Move this lead to the trash? Its activity history is kept and you can undo this right after.
           </p>
           <div className="flex gap-3">
             <Button variant="secondary" onClick={() => setIsDeleteOpen(false)} className="flex-1">

@@ -4,7 +4,10 @@ import {
   UserPlus,
   Pencil,
   Trash2,
+  RotateCcw,
   StickyNote,
+  CalendarClock,
+  CheckCircle2,
   type LucideIcon,
 } from 'lucide-react';
 import type { Activity, ActivityAction } from '../../types';
@@ -20,6 +23,9 @@ const actionConfig: Record<ActivityAction, { icon: LucideIcon; color: string; bg
   assigned: { icon: UserPlus, color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-100 dark:bg-purple-900/30' },
   updated: { icon: Pencil, color: 'text-slate-600 dark:text-slate-400', bg: 'bg-slate-100 dark:bg-slate-800' },
   deleted: { icon: Trash2, color: 'text-red-600 dark:text-red-400', bg: 'bg-red-100 dark:bg-red-900/30' },
+  restored: { icon: RotateCcw, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-100 dark:bg-emerald-900/30' },
+  task_added: { icon: CalendarClock, color: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-100 dark:bg-indigo-900/30' },
+  task_completed: { icon: CheckCircle2, color: 'text-green-600 dark:text-green-400', bg: 'bg-green-100 dark:bg-green-900/30' },
   note_added: { icon: StickyNote, color: 'text-teal-600 dark:text-teal-400', bg: 'bg-teal-100 dark:bg-teal-900/30' },
 };
 

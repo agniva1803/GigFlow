@@ -1,110 +1,70 @@
 import { Response } from 'express';
+import bcrypt from 'bcryptjs';
 import User from '../models/User';
 import { AuthRequest } from '../types';
 import { generateToken } from '../utils/jwt';
 import { sendSuccess, sendError } from '../utils/response';
+import { AppError, asyncHandler } from '../utils/errors';
 
-export const register = async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    const { name, email, password } = req.body as {
-      name: string;
-      email: string;
-      password: string;
-    };
+/**
+ * A real bcrypt hash (cost 12) compared against when the email is unknown.
+ * Without it, "unknown email" returns in ~5 ms and "wrong password" in
+ * ~300 ms, which lets an attacker enumerate registered emails by timing.
+ */
+const TIMING_EQUALIZER_HASH = bcrypt.hashSync('gigflow-timing-equalizer', 12);
 
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
-      sendError(res, 'User with this email already exists', 409);
-      return;
-    }
+const publicUser = (user: { _id: unknown; name: string; email: string; role: string }) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+});
 
-    // Public registration always creates a "sales" account. Admin accounts
-    // are never self-selected — accepting a client-supplied role here would
-    // let anyone register as admin and get full cross-tenant lead access.
-    // Admins are provisioned via the seed script or directly in the database.
-    const user = await User.create({ name, email, password, role: 'sales' });
+export const register = asyncHandler<AuthRequest>(async (req, res: Response) => {
+  const { name, email, password } = req.body as { name: string; email: string; password: string };
 
-    const token = generateToken(user._id.toString(), user.role);
+  const existingUser = await User.findOne({ email });
+  if (existingUser) throw new AppError(409, 'User with this email already exists');
 
-    sendSuccess(
-      res,
-      {
-        user: {
-          id: user._id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-        },
-        token,
-      },
-      'Registration successful',
-      201
-    );
-  } catch (error) {
-    console.error('Register error:', error);
-    sendError(res, 'Registration failed', 500);
+  // Public registration always creates a "sales" account. Admin accounts are
+  // never self-selected — accepting a client-supplied role here would let
+  // anyone register as admin. Admins are provisioned via the seed CLI or DB.
+  const user = await User.create({ name, email, password, role: 'sales' });
+
+  sendSuccess(
+    res,
+    { user: publicUser(user), token: generateToken(user._id.toString(), user.role) },
+    'Registration successful',
+    201
+  );
+});
+
+export const login = asyncHandler<AuthRequest>(async (req, res: Response) => {
+  const { email, password } = req.body as { email: string; password: string };
+
+  const user = await User.findOne({ email }).select('+password');
+  if (!user) {
+    await bcrypt.compare(password, TIMING_EQUALIZER_HASH);
+    throw new AppError(401, 'Invalid email or password');
   }
-};
 
-export const login = async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    const { email, password } = req.body as { email: string; password: string };
+  if (!(await user.comparePassword(password))) throw new AppError(401, 'Invalid email or password');
 
-    const user = await User.findOne({ email }).select('+password');
-    if (!user) {
-      sendError(res, 'Invalid email or password', 401);
-      return;
-    }
+  sendSuccess(
+    res,
+    { user: publicUser(user), token: generateToken(user._id.toString(), user.role) },
+    'Login successful'
+  );
+});
 
-    const isPasswordValid = await user.comparePassword(password);
-    if (!isPasswordValid) {
-      sendError(res, 'Invalid email or password', 401);
-      return;
-    }
-
-    const token = generateToken(user._id.toString(), user.role);
-
-    sendSuccess(
-      res,
-      {
-        user: {
-          id: user._id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-        },
-        token,
-      },
-      'Login successful'
-    );
-  } catch (error) {
-    console.error('Login error:', error);
-    sendError(res, 'Login failed', 500);
+export const getMe = asyncHandler<AuthRequest>(async (req, res: Response) => {
+  if (!req.user) {
+    sendError(res, 'Authentication required', 401);
+    return;
   }
-};
 
-export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    if (!req.user) {
-      sendError(res, 'Authentication required', 401);
-      return;
-    }
+  const user = await User.findById(req.user.id);
+  if (!user) throw new AppError(404, 'User not found');
 
-    const user = await User.findById(req.user.id);
-    if (!user) {
-      sendError(res, 'User not found', 404);
-      return;
-    }
-
-    sendSuccess(res, {
-      id: user._id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      createdAt: user.createdAt,
-    });
-  } catch (error) {
-    console.error('GetMe error:', error);
-    sendError(res, 'Failed to fetch user', 500);
-  }
-};
+  sendSuccess(res, { ...publicUser(user), createdAt: user.createdAt });
+});

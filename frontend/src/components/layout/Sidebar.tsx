@@ -1,25 +1,49 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   LayoutDashboard,
   Users,
+  ListChecks,
+  Trash2,
+  SlidersHorizontal,
+  Sparkles,
   LogOut,
   Sun,
   Moon,
   ChevronRight,
+  X,
 } from 'lucide-react';
+import { tasksApi } from '../../api/tasks';
+import { localDayBounds } from '../../lib/stageStyle';
 import { useAuthStore } from '../../store/authStore';
 import { useThemeStore } from '../../store/themeStore';
 
 const navItems = [
-  { icon: LayoutDashboard, label: 'Dashboard', path: '/' },
-  { icon: Users, label: 'Leads', path: '/leads' },
+  { icon: LayoutDashboard, label: 'Dashboard', path: '/', adminOnly: false },
+  { icon: Users, label: 'Leads', path: '/leads', adminOnly: false },
+  { icon: ListChecks, label: 'Follow-ups', path: '/tasks', adminOnly: false },
+  { icon: Sparkles, label: 'AI Copilot', path: '/copilot', adminOnly: false },
+  { icon: Trash2, label: 'Trash', path: '/trash', adminOnly: false },
+  { icon: SlidersHorizontal, label: 'Pipeline settings', path: '/settings/pipeline', adminOnly: true },
 ];
 
-export const Sidebar = () => {
+interface SidebarProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+export const Sidebar = ({ open, onClose }: SidebarProps) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuthStore();
   const { isDark, toggleTheme } = useThemeStore();
+
+  const { data: summaryRes } = useQuery({
+    queryKey: ['task-summary'],
+    queryFn: () => tasksApi.summary(localDayBounds().dayEnd),
+    refetchInterval: 60000,
+  });
+  const overdue = summaryRes?.data?.overdue ?? 0;
 
   const handleLogout = () => {
     logout();
@@ -27,8 +51,11 @@ export const Sidebar = () => {
   };
 
   return (
+    <>
+    {open && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={onClose} aria-hidden="true" />}
     <aside
-      className="fixed left-0 top-0 h-full w-60 flex flex-col border-r z-30"
+      aria-label="Main navigation"
+      className={`fixed left-0 top-0 h-full w-64 lg:w-60 flex flex-col border-r z-40 transition-transform duration-200 lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
       style={{
         backgroundColor: 'var(--bg-secondary)',
         borderColor: 'var(--border)',
@@ -38,16 +65,19 @@ export const Sidebar = () => {
       <div className="p-5 border-b" style={{ borderColor: 'var(--border)' }}>
         <div className="flex items-center gap-2.5">
           <img src="/assets/logo-mark.svg" alt="GigFlow" className="w-8 h-8 rounded-lg flex-shrink-0" />
-          <span className="font-display font-bold text-lg" style={{ color: 'var(--text-primary)' }}>
+          <span className="font-display font-bold text-lg flex-1" style={{ color: 'var(--text-primary)' }}>
             GigFlow
           </span>
+          <button onClick={onClose} aria-label="Close navigation" className="lg:hidden p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" style={{ color: 'var(--text-secondary)' }}>
+            <X className="w-4 h-4" />
+          </button>
         </div>
       </div>
 
       {/* Navigation */}
       <nav className="flex-1 p-3 space-y-1">
-        {navItems.map(({ icon: Icon, label, path }) => {
-          const isActive = location.pathname === path;
+        {navItems.filter((n) => !n.adminOnly || user?.role === 'admin').map(({ icon: Icon, label, path }) => {
+          const isActive = path === '/' ? location.pathname === '/' : location.pathname.startsWith(path);
           return (
             <Link
               key={path}
@@ -61,6 +91,11 @@ export const Sidebar = () => {
             >
               <Icon className="w-4 h-4 flex-shrink-0" />
               <span className="flex-1">{label}</span>
+              {path === '/tasks' && overdue > 0 && (
+                <span className="min-w-5 h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-semibold flex items-center justify-center" aria-label={`${overdue} overdue`}>
+                  {overdue}
+                </span>
+              )}
               {isActive && <ChevronRight className="w-3.5 h-3.5 opacity-60" />}
             </Link>
           );
@@ -110,5 +145,6 @@ export const Sidebar = () => {
         </button>
       </div>
     </aside>
+    </>
   );
 };

@@ -1,6 +1,6 @@
 import { body } from 'express-validator';
+import { STAGE_KEY_PATTERN } from '../services/stages';
 
-const LEAD_STATUSES = ['New', 'Contacted', 'Qualified', 'Lost'];
 const LEAD_SOURCES = ['Website', 'Instagram', 'Referral'];
 
 export const createLeadValidator = [
@@ -15,9 +15,11 @@ export const createLeadValidator = [
     .isEmail().withMessage('Please provide a valid email')
     .normalizeEmail(),
 
+  // Shape here; membership in the configured stages is checked in the controller.
   body('status')
     .optional()
-    .isIn(LEAD_STATUSES).withMessage(`Status must be one of: ${LEAD_STATUSES.join(', ')}`),
+    .isString().withMessage('Status must be a string')
+    .matches(STAGE_KEY_PATTERN).withMessage('Status is not a valid stage'),
 
   body('source')
     .notEmpty().withMessage('Source is required')
@@ -27,6 +29,13 @@ export const createLeadValidator = [
     .optional()
     .trim()
     .isLength({ max: 500 }).withMessage('Notes cannot exceed 500 characters'),
+
+  // Existence and permission are checked in the controller; this only
+  // guarantees the shape. null/'' means "unassign".
+  body('assignedTo')
+    .optional({ values: 'null' })
+    .if((v: unknown) => v !== '')
+    .isMongoId().withMessage('assignedTo must be a valid user id'),
 ];
 
 export const updateLeadValidator = [
@@ -41,9 +50,11 @@ export const updateLeadValidator = [
     .isEmail().withMessage('Please provide a valid email')
     .normalizeEmail(),
 
+  // Shape here; membership in the configured stages is checked in the controller.
   body('status')
     .optional()
-    .isIn(LEAD_STATUSES).withMessage(`Status must be one of: ${LEAD_STATUSES.join(', ')}`),
+    .isString().withMessage('Status must be a string')
+    .matches(STAGE_KEY_PATTERN).withMessage('Status is not a valid stage'),
 
   body('source')
     .optional()
@@ -53,4 +64,11 @@ export const updateLeadValidator = [
     .optional()
     .trim()
     .isLength({ max: 500 }).withMessage('Notes cannot exceed 500 characters'),
+
+  // Existence and permission are checked in the controller; this only
+  // guarantees the shape. null/'' means "unassign".
+  body('assignedTo')
+    .optional({ values: 'null' })
+    .if((v: unknown) => v !== '')
+    .isMongoId().withMessage('assignedTo must be a valid user id'),
 ];

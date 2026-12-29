@@ -1,124 +1,200 @@
 import { useQuery } from '@tanstack/react-query';
-import { Users, TrendingUp, Target, XCircle, Globe, AtSign, Share2 } from 'lucide-react';
-import type { LeadStats } from '../types';
-import { leadsApi } from '../api/leads';
+import { Link } from 'react-router-dom';
+import { Trophy, Layers, Percent, AlarmClock, AlertTriangle } from 'lucide-react';
+import type { ElementType } from 'react';
+import { analyticsApi } from '../api/analytics';
+import { tasksApi } from '../api/tasks';
 import { useAuthStore } from '../store/authStore';
 import { StatCardSkeleton } from '../components/ui/Skeleton';
-import type { ElementType } from 'react';
+import { STAGE_STYLES, localDayBounds } from '../lib/stageStyle';
+import { TeamTable } from '../components/analytics/TeamTable';
+import { StatusBadge } from '../components/ui/Badge';
 
-interface StatCardProps {
-  label: string;
-  value: number;
-  icon: ElementType;
-  color: string;
-  bgColor: string;
-  total?: number;
-}
+const pct = (v: number | null) => (v === null ? '—' : `${v}%`);
 
-const StatCard = ({ label, value, icon: Icon, color, bgColor, total }: StatCardProps) => {
-  const pct = total && total > 0 ? Math.round((value / total) * 100) : 0;
-  return (
-    <div className="card p-5 hover:shadow-md transition-shadow duration-200">
-      <div className="flex items-start justify-between mb-4">
-        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${bgColor}`}>
-          <Icon className={`w-5 h-5 ${color}`} />
-        </div>
-        {total !== undefined && (
-          <span className="text-xs font-mono px-2 py-0.5 rounded-full" style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-muted)' }}>
-            {pct}%
-          </span>
-        )}
-      </div>
-      <p className="text-2xl font-display font-bold mb-0.5" style={{ color: 'var(--text-primary)' }}>{value}</p>
-      <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>{label}</p>
-      {total !== undefined && (
-        <div className="mt-3">
-          <div className="h-1 rounded-full" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
-            <div className={`h-1 rounded-full transition-all duration-700 ${color.replace('text-', 'bg-')}`} style={{ width: `${pct}%` }} />
-          </div>
-        </div>
-      )}
+const Kpi = ({ label, value, hint, icon: Icon, tone }: { label: string; value: string | number; hint?: string; icon: ElementType; tone: string }) => (
+  <div className="card p-4 sm:p-5">
+    <div className={`w-9 h-9 rounded-xl flex items-center justify-center mb-3 ${tone}`}>
+      <Icon className="w-4.5 h-4.5" />
     </div>
-  );
-};
+    <p className="text-2xl font-display font-bold" style={{ color: 'var(--text-primary)' }}>{value}</p>
+    <p className="text-xs font-medium mt-0.5" style={{ color: 'var(--text-muted)' }}>{label}</p>
+    {hint && <p className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>{hint}</p>}
+  </div>
+);
+
+const Section = ({ title, children, className = '' }: { title: string; children: React.ReactNode; className?: string }) => (
+  <section className={`card p-5 ${className}`}>
+    <h2 className="text-sm font-semibold uppercase tracking-wider mb-4" style={{ color: 'var(--text-muted)' }}>{title}</h2>
+    {children}
+  </section>
+);
 
 export const DashboardPage = () => {
   const { user } = useAuthStore();
 
-  const { data: statsRes, isLoading } = useQuery({
-    queryKey: ['lead-stats'],
-    queryFn: leadsApi.getStats,
-    refetchInterval: 30000,
+  const { data: overviewRes, isLoading, isError } = useQuery({
+    queryKey: ['analytics', 'overview'],
+    queryFn: analyticsApi.overview,
+    refetchInterval: 60000,
+  });
+  const { data: summaryRes } = useQuery({
+    queryKey: ['task-summary'],
+    queryFn: () => tasksApi.summary(localDayBounds().dayEnd),
   });
 
-  const stats: LeadStats | undefined = statsRes?.data;
-
-  const statusCards = stats ? [
-    { label: 'New Leads', value: stats.byStatus.New, icon: TrendingUp, color: 'text-blue-600', bgColor: 'bg-blue-100 dark:bg-blue-900/30' },
-    { label: 'Contacted', value: stats.byStatus.Contacted, icon: Users, color: 'text-yellow-600', bgColor: 'bg-yellow-100 dark:bg-yellow-900/30' },
-    { label: 'Qualified', value: stats.byStatus.Qualified, icon: Target, color: 'text-green-600', bgColor: 'bg-green-100 dark:bg-green-900/30' },
-    { label: 'Lost', value: stats.byStatus.Lost, icon: XCircle, color: 'text-red-500', bgColor: 'bg-red-100 dark:bg-red-900/30' },
-  ] : [];
-
-  const sourceCards = stats ? [
-    { label: 'from Website', value: stats.bySource.Website, icon: Globe, color: 'text-purple-600', bgColor: 'bg-purple-100 dark:bg-purple-900/30' },
-    { label: 'from Instagram', value: stats.bySource.Instagram, icon: AtSign, color: 'text-pink-600', bgColor: 'bg-pink-100 dark:bg-pink-900/30' },
-    { label: 'from Referral', value: stats.bySource.Referral, icon: Share2, color: 'text-teal-600', bgColor: 'bg-teal-100 dark:bg-teal-900/30' },
-  ] : [];
+  const o = overviewRes?.data;
+  const overdue = summaryRes?.data?.overdue ?? 0;
+  const maxFunnel = Math.max(1, ...(o?.funnel.map((f) => f.count) ?? [1]));
+  const maxAge = Math.max(1, ...(o?.ageing.buckets.map((b) => b.count) ?? [1]));
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-display font-bold" style={{ color: 'var(--text-primary)' }}>Dashboard</h1>
         <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
           Welcome back, <span className="font-medium" style={{ color: 'var(--text-secondary)' }}>{user?.name}</span>
-          {user?.role === 'admin' && <span className="ml-1 text-xs px-1.5 py-0.5 rounded bg-brand-100 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 font-medium">Admin</span>}
+          {user?.role === 'admin' && <span className="ml-1.5 text-xs px-1.5 py-0.5 rounded bg-brand-100 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 font-medium">Admin</span>}
+          <span className="ml-2">· {user?.role === 'admin' ? 'All sales reps' : 'Your pipeline'}</span>
         </p>
       </div>
 
-      {isLoading ? (
-        <div className="card p-6 animate-pulse">
-          <div className="skeleton h-6 w-32 mb-2" /><div className="skeleton h-12 w-24" />
-        </div>
-      ) : stats ? (
-        <div className="card p-6 bg-gradient-to-br from-brand-600 to-brand-700 border-0 text-white">
-          <p className="text-brand-100 text-sm font-medium mb-1">Total Leads</p>
-          <p className="text-5xl font-display font-bold">{stats.total}</p>
-          <p className="text-brand-200 text-xs mt-2">{user?.role === 'admin' ? 'Across all sales reps' : 'In your pipeline'}</p>
-        </div>
-      ) : null}
-
-      <div>
-        <h2 className="text-sm font-semibold uppercase tracking-wider mb-3" style={{ color: 'var(--text-muted)' }}>By Status</h2>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {isLoading ? Array.from({ length: 4 }).map((_, i) => <StatCardSkeleton key={i} />) : statusCards.map((c) => <StatCard key={c.label} {...c} total={stats?.total} />)}
-        </div>
-      </div>
-
-      <div>
-        <h2 className="text-sm font-semibold uppercase tracking-wider mb-3" style={{ color: 'var(--text-muted)' }}>By Source</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {isLoading ? Array.from({ length: 3 }).map((_, i) => <StatCardSkeleton key={i} />) : sourceCards.map((c) => <StatCard key={c.label} {...c} total={stats?.total} />)}
-        </div>
-      </div>
-
-      {stats && stats.total > 0 && (
-        <div className="card p-5">
-          <h2 className="text-sm font-semibold uppercase tracking-wider mb-4" style={{ color: 'var(--text-muted)' }}>Conversion Rate</h2>
-          <div className="flex items-center gap-4">
-            <div className="flex-1">
-              <div className="flex justify-between text-xs mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                <span>Qualified leads</span>
-                <span className="font-mono">{Math.round((stats.byStatus.Qualified / stats.total) * 100)}%</span>
-              </div>
-              <div className="h-2 rounded-full" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
-                <div className="h-2 rounded-full bg-green-500 transition-all duration-700" style={{ width: `${(stats.byStatus.Qualified / stats.total) * 100}%` }} />
-              </div>
-            </div>
-            <div className="text-2xl font-display font-bold text-green-500">{Math.round((stats.byStatus.Qualified / stats.total) * 100)}%</div>
-          </div>
+      {isError && (
+        <div className="card p-6 text-sm" role="alert" style={{ color: 'var(--text-secondary)' }}>
+          Could not load analytics. Check your connection and try again.
         </div>
       )}
+
+      {overdue > 0 && (
+        <Link to="/tasks" className="flex items-center gap-3 rounded-2xl px-4 py-3 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 hover:opacity-90">
+          <AlarmClock className="w-4 h-4 flex-shrink-0" />
+          <span className="text-sm font-medium">You have {overdue} overdue follow-up{overdue > 1 ? 's' : ''}.</span>
+          <span className="ml-auto text-xs underline">Review</span>
+        </Link>
+      )}
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        {isLoading || !o ? (
+          Array.from({ length: 4 }).map((_, i) => <StatCardSkeleton key={i} />)
+        ) : (
+          <>
+            <Kpi label="Total leads" value={o.total} icon={Layers} tone="bg-brand-100 text-brand-600 dark:bg-brand-900/30 dark:text-brand-400" />
+            <Kpi label="In progress" value={o.conversion.open} hint="Open stages" icon={Layers} tone="bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400" />
+            <Kpi label="Won" value={o.conversion.won} icon={Trophy} tone="bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400" />
+            <Kpi
+              label="Win rate"
+              value={pct(o.conversion.winRate)}
+              hint={o.conversion.winRate === null ? 'No closed leads yet' : `${o.conversion.won} won of ${o.conversion.won + o.conversion.lost} closed`}
+              icon={Percent}
+              tone="bg-purple-100 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400"
+            />
+          </>
+        )}
+      </div>
+
+      {o && o.total === 0 && (
+        <div className="card p-8 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>
+          No leads yet. <Link to="/leads" className="text-brand-600 dark:text-brand-400 underline">Add your first lead</Link> to see the funnel.
+        </div>
+      )}
+
+      {o && o.total > 0 && (
+        <>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+            <Section title="Pipeline funnel">
+              <ul className="space-y-3">
+                {o.funnel.map((f) => (
+                  <li key={f.key}>
+                    <div className="flex items-baseline justify-between text-sm mb-1">
+                      <span style={{ color: 'var(--text-primary)' }}>{f.label}</span>
+                      <span className="font-mono text-xs" style={{ color: 'var(--text-secondary)' }}>
+                        {f.count}
+                        {f.avgDaysInStage !== null && <span style={{ color: 'var(--text-muted)' }}> · avg {f.avgDaysInStage}d here</span>}
+                      </span>
+                    </div>
+                    <div className="h-2.5 rounded-full" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
+                      <div className={`h-2.5 rounded-full transition-all duration-700 ${STAGE_STYLES[f.color].bar}`} style={{ width: `${(f.count / maxFunnel) * 100}%` }} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-[11px] mt-4" style={{ color: 'var(--text-muted)' }}>
+                Where leads are right now. "Avg days here" is how long open leads have sat in their current stage.
+              </p>
+            </Section>
+
+            <Section title="Lead ageing (open leads)">
+              <ul className="space-y-3">
+                {o.ageing.buckets.map((b, i) => (
+                  <li key={b.label}>
+                    <div className="flex items-baseline justify-between text-sm mb-1">
+                      <span style={{ color: 'var(--text-primary)' }}>{b.label}</span>
+                      <span className="font-mono text-xs" style={{ color: 'var(--text-secondary)' }}>{b.count}</span>
+                    </div>
+                    <div className="h-2.5 rounded-full" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
+                      <div className={`h-2.5 rounded-full transition-all duration-700 ${i === 3 ? 'bg-red-500' : i === 2 ? 'bg-amber-500' : 'bg-brand-500'}`} style={{ width: `${(b.count / maxAge) * 100}%` }} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {o.ageing.stale.length > 0 && (
+                <div className="mt-5 pt-4 border-t" style={{ borderColor: 'var(--border)' }}>
+                  <p className="text-xs font-medium mb-2 flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-500" /> Waiting longest
+                  </p>
+                  <ul className="space-y-1.5">
+                    {o.ageing.stale.map((l) => (
+                      <li key={l._id} className="flex items-center gap-2 text-sm">
+                        <Link to={`/leads/${l._id}`} className="truncate hover:underline flex-1" style={{ color: 'var(--text-primary)' }}>{l.name}</Link>
+                        <StatusBadge status={l.status} />
+                        <span className="font-mono text-xs w-10 text-right" style={{ color: 'var(--text-muted)' }}>{l.daysInStage}d</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </Section>
+          </div>
+
+          <Section title="Performance by source">
+            <div className="overflow-x-auto -mx-1">
+              <table className="w-full text-sm min-w-[420px]">
+                <thead>
+                  <tr className="text-left text-xs uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                    <th className="px-1 py-2 font-semibold">Source</th>
+                    <th className="px-1 py-2 font-semibold text-right">Leads</th>
+                    <th className="px-1 py-2 font-semibold text-right">Won</th>
+                    <th className="px-1 py-2 font-semibold text-right">Lost</th>
+                    <th className="px-1 py-2 font-semibold text-right">Win rate</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {o.bySource.map((s) => (
+                    <tr key={s.source} className="border-t" style={{ borderColor: 'var(--border)' }}>
+                      <td className="px-1 py-2.5 font-medium" style={{ color: 'var(--text-primary)' }}>{s.source}</td>
+                      <td className="px-1 py-2.5 text-right font-mono" style={{ color: 'var(--text-secondary)' }}>{s.total}</td>
+                      <td className="px-1 py-2.5 text-right font-mono" style={{ color: 'var(--text-secondary)' }}>{s.won}</td>
+                      <td className="px-1 py-2.5 text-right font-mono" style={{ color: 'var(--text-secondary)' }}>{s.lost}</td>
+                      <td className="px-1 py-2.5 text-right font-mono" style={{ color: 'var(--text-primary)' }}>{pct(s.winRate)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-[11px] mt-3" style={{ color: 'var(--text-muted)' }}>
+              Win rate = won ÷ (won + lost). It shows “—” until a source has at least one closed lead.
+            </p>
+          </Section>
+
+          {o.truncated && (
+            <p className="text-xs rounded-xl px-3 py-2 bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300" role="status">
+              Analytics cover the first 20,000 leads only.
+            </p>
+          )}
+        </>
+      )}
+
+      {user?.role === 'admin' && <TeamTable />}
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import request from 'supertest';
-import app from '../app';
+import { app } from './testApp';
 import User from '../models/User';
 
 describe('Auth API', () => {

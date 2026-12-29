@@ -1,13 +1,19 @@
 import { Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import { AuthRequest, JwtPayload, UserRole } from '../types';
+import { AuthRequest, UserRole } from '../types';
 import { sendError } from '../utils/response';
+import { verifyToken } from '../utils/jwt';
+import User from '../models/User';
 
-export const authenticate = (
-  req: AuthRequest,
-  res: Response,
-  next: NextFunction
-): void => {
+/**
+ * Verifies the bearer token AND re-checks the account against the database.
+ *
+ * The token's embedded role is deliberately ignored: if an admin is demoted
+ * or a user is deleted, their still-unexpired token must not keep working.
+ * One indexed `_id` lookup per request is the price of revocation that takes
+ * effect immediately.
+ */
+export const authenticate = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const authHeader = req.headers.authorization;
 
@@ -16,23 +22,23 @@ export const authenticate = (
       return;
     }
 
-    const token = authHeader.split(' ')[1];
-    const jwtSecret = process.env.JWT_SECRET;
+    const decoded = verifyToken(authHeader.slice('Bearer '.length).trim());
 
-    if (!jwtSecret) {
-      throw new Error('JWT_SECRET not configured');
+    const user = await User.findById(decoded.id).select('role');
+    if (!user) {
+      sendError(res, 'Account no longer exists', 401);
+      return;
     }
 
-    const decoded = jwt.verify(token, jwtSecret) as JwtPayload;
-    req.user = { id: decoded.id, role: decoded.role };
+    req.user = { id: user._id.toString(), role: user.role };
     next();
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {
       sendError(res, 'Token has expired', 401);
-    } else if (error instanceof jwt.JsonWebTokenError) {
+    } else if (error instanceof jwt.JsonWebTokenError || error instanceof jwt.NotBeforeError) {
       sendError(res, 'Invalid token', 401);
     } else {
-      sendError(res, 'Authentication failed', 500);
+      next(error);
     }
   }
 };

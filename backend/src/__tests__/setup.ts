@@ -1,26 +1,31 @@
-import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
+// Importing this applies the same global mongoose options as production (notably sanitizeFilter: true).
+// Without it, server-built operator filters ($in/$ne/$lt) pass in tests but fail on the real server.
+import '../config/database';
 
-let mongoServer: MongoMemoryServer;
+// Tests run against a real MongoDB-compatible server, not a mocked ODM, so
+// indexes, casts, aggregation and query semantics are genuine.
+//  - CI / normal dev: mongodb-memory-server downloads a real mongod (7.0.x).
+//  - Restricted networks: set TEST_MONGODB_URI to any reachable server. The
+//    database name MUST contain "test": every collection is emptied after
+//    each test, so we refuse to run against anything else.
+let memoryServer: { getUri(): string; stop(): Promise<boolean> } | undefined;
 
-// A real (in-memory) MongoDB instance is used instead of mocking Mongoose,
-// because mocking an ODM's query builder chain (`.find().sort().populate()`)
-// tends to produce tests that pass against the mock but not the real
-// behaviour. mongodb-memory-server gives genuine query semantics — indexes,
-// validation, population — at roughly the speed of a mock.
-//
-// Version is pinned to 7.0.x because mongodb-memory-server's default binary
-// lookup can 404 on newer Linux distros where older patch releases were
-// pulled from MongoDB's download server; 7.0.x is broadly available.
 beforeAll(async () => {
-  process.env.JWT_SECRET = 'test-jwt-secret';
-  process.env.JWT_EXPIRES_IN = '1h';
-  process.env.NODE_ENV = 'test';
+  const external = process.env.TEST_MONGODB_URI;
+  let uri: string;
 
-  mongoServer = await MongoMemoryServer.create({
-    binary: { version: '7.0.14' },
-  });
-  const uri = mongoServer.getUri();
+  if (external) {
+    if (!/test/i.test(new URL(external).pathname)) {
+      throw new Error('TEST_MONGODB_URI must point at a database whose name contains "test"');
+    }
+    uri = external;
+  } else {
+    const { MongoMemoryServer } = await import('mongodb-memory-server');
+    memoryServer = await MongoMemoryServer.create({ binary: { version: '7.0.14' } });
+    uri = memoryServer.getUri();
+  }
+
   await mongoose.connect(uri);
 });
 
@@ -33,7 +38,5 @@ afterEach(async () => {
 
 afterAll(async () => {
   await mongoose.disconnect();
-  if (mongoServer) {
-    await mongoServer.stop();
-  }
+  if (memoryServer) await memoryServer.stop();
 });

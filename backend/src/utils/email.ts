@@ -1,4 +1,5 @@
 import nodemailer, { Transporter } from 'nodemailer';
+import { escapeHtml, sanitizeHeaderValue } from './security';
 
 interface EmailPayload {
   to: string;
@@ -49,12 +50,16 @@ export const sendEmail = async (payload: EmailPayload): Promise<void> => {
   }
 };
 
+// Everything interpolated below is user-controlled (lead names, user names).
+// Names are HTML-escaped in the body and CR/LF-stripped in the subject, so a
+// lead named `<img src=x onerror=...>` or `x\r\nBcc: attacker@evil.com`
+// cannot inject markup or extra mail headers.
 export const buildLeadAssignedEmail = (leadName: string, assignerName: string): { subject: string; html: string } => ({
-  subject: `New lead assigned: ${leadName}`,
+  subject: sanitizeHeaderValue(`New lead assigned: ${leadName}`),
   html: `
     <div style="font-family: sans-serif; max-width: 480px;">
       <h2 style="color: #0284c7;">You've been assigned a lead</h2>
-      <p><strong>${assignerName}</strong> assigned you the lead <strong>${leadName}</strong> on GigFlow.</p>
+      <p><strong>${escapeHtml(assignerName)}</strong> assigned you the lead <strong>${escapeHtml(leadName)}</strong> on GigFlow.</p>
       <p>Log in to your dashboard to follow up.</p>
     </div>
   `,
@@ -65,11 +70,11 @@ export const buildStatusChangedEmail = (
   fromStatus: string,
   toStatus: string
 ): { subject: string; html: string } => ({
-  subject: `Lead status updated: ${leadName} → ${toStatus}`,
+  subject: sanitizeHeaderValue(`Lead status updated: ${leadName} → ${toStatus}`),
   html: `
     <div style="font-family: sans-serif; max-width: 480px;">
       <h2 style="color: #0284c7;">Lead status changed</h2>
-      <p><strong>${leadName}</strong> moved from <strong>${fromStatus}</strong> to <strong>${toStatus}</strong>.</p>
+      <p><strong>${escapeHtml(leadName)}</strong> moved from <strong>${escapeHtml(fromStatus)}</strong> to <strong>${escapeHtml(toStatus)}</strong>.</p>
     </div>
   `,
 });

@@ -1,19 +1,13 @@
 import mongoose from 'mongoose';
 
-const connectDB = async (): Promise<void> => {
-  const mongoUri = process.env.MONGODB_URI;
-  
-  if (!mongoUri) {
-    throw new Error('MONGODB_URI environment variable is not defined');
-  }
+// Strip query operators ($ne, $gt, ...) from any object used as a filter
+// value, so `{ email: { "$ne": null } }` from a request body can never turn
+// into an operator-injection query. Defence in depth: validators run first.
+mongoose.set('sanitizeFilter', true);
 
-  try {
-    const conn = await mongoose.connect(mongoUri);
-    console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
-  } catch (error) {
-    console.error('❌ MongoDB connection error:', error);
-    process.exit(1);
-  }
+const connectDB = async (uri: string): Promise<void> => {
+  const conn = await mongoose.connect(uri);
+  console.log(`MongoDB connected: ${conn.connection.host}/${conn.connection.name}`);
 };
 
 export default connectDB;

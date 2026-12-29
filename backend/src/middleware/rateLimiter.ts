@@ -1,47 +1,53 @@
-import rateLimit from 'express-rate-limit';
+import rateLimit, { RateLimitRequestHandler } from 'express-rate-limit';
+import { Request } from 'express';
+import { AppConfig } from '../config/env';
+import { AuthRequest } from '../types';
+
+export interface RateLimiters {
+  /** Login/register: the highest-value brute-force target. */
+  authLimiter: RateLimitRequestHandler;
+  /** Baseline for all /api traffic. */
+  apiLimiter: RateLimitRequestHandler;
+  /** Bulk import: up to 500 DB writes per request. */
+  bulkImportLimiter: RateLimitRequestHandler;
+  /** AI chat: each call can cost money, so it is limited per signed-in user (not per IP). */
+  aiLimiter: RateLimitRequestHandler;
+}
 
 /**
- * Strict limiter for authentication endpoints — login/register are the
- * highest-value brute-force target in this API, so they get a much tighter
- * window than general traffic.
+ * Built from validated config (instead of module-level constants) so limits
+ * are tunable per environment and tests can use their own app instance with
+ * its own in-memory counters.
  */
-export const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  limit: 20,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    success: false,
-    message: 'Too many authentication attempts. Please try again in 15 minutes.',
-  },
-});
-
-/**
- * General limiter applied to all /api routes to absorb basic abuse/scraping
- * without affecting normal dashboard usage patterns.
- */
-export const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 300,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    success: false,
-    message: 'Too many requests. Please slow down.',
-  },
-});
-
-/**
- * Tighter limiter for the bulk import endpoint, which is the most expensive
- * single request the API accepts (up to 500 DB writes).
- */
-export const bulkImportLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  limit: 10,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    success: false,
-    message: 'Bulk import limit reached. Please try again later.',
-  },
+export const createRateLimiters = (cfg: AppConfig['rateLimit']): RateLimiters => ({
+  authLimiter: rateLimit({
+    windowMs: cfg.windowMs,
+    limit: cfg.authMax,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: 'Too many authentication attempts. Please try again later.' },
+  }),
+  apiLimiter: rateLimit({
+    windowMs: cfg.windowMs,
+    limit: cfg.apiMax,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: 'Too many requests. Please slow down.' },
+  }),
+  aiLimiter: rateLimit({
+    windowMs: 10 * 60 * 1000,
+    limit: cfg.aiMax,
+    standardHeaders: true,
+    legacyHeaders: false,
+    // Mounted after authenticate, so a user id always exists; the IP fallback is never expected to be used.
+    keyGenerator: (req: Request) => (req as AuthRequest).user?.id ?? 'anonymous',
+    message: { success: false, message: 'Too many Copilot requests. Please wait a few minutes.' },
+  }),
+  bulkImportLimiter: rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: cfg.bulkMax,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: 'Bulk import limit reached. Please try again later.' },
+  }),
 });

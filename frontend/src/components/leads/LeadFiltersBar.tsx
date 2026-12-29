@@ -1,6 +1,7 @@
 import { Search, SlidersHorizontal, Download } from 'lucide-react';
 import type { LeadFilters, LeadStatus, LeadSource } from '../../types';
 import { Button } from '../ui/Button';
+import { useStages } from '../../hooks/useStages';
 
 interface LeadFiltersBarProps {
   filters: LeadFilters;
@@ -19,6 +20,7 @@ export const LeadFiltersBar = ({
   searchValue,
   onSearchChange,
 }: LeadFiltersBarProps) => {
+  const { stages } = useStages();
   return (
     <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
       {/* Search */}
@@ -45,11 +47,10 @@ export const LeadFiltersBar = ({
           value={filters.status ?? ''}
           onChange={(e) => onChange({ status: (e.target.value as LeadStatus) || undefined, page: 1 })}
         >
-          <option value="">All Status</option>
-          <option value="New">New</option>
-          <option value="Contacted">Contacted</option>
-          <option value="Qualified">Qualified</option>
-          <option value="Lost">Lost</option>
+          <option value="">All stages</option>
+          {stages.map((s) => (
+            <option key={s.key} value={s.key}>{s.label}</option>
+          ))}
         </select>
 
         {/* Source filter */}
