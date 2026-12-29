@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { QueryFilter } from 'mongoose';
 import { ILead } from '../types';
 import { escapeRegex } from '../utils/security';
+import { STAGE_KEY_PATTERN } from '../services/stages';
 
 const blankToUndefined = (v: unknown): unknown => (typeof v === 'string' && v.trim() === '' ? undefined : v);
 
@@ -13,7 +14,8 @@ const blankToUndefined = (v: unknown): unknown => (typeof v === 'string' && v.tr
 export const leadListQuerySchema = z.object({
   page: z.preprocess(blankToUndefined, z.coerce.number().int().min(1).max(100000).default(1)),
   limit: z.preprocess(blankToUndefined, z.coerce.number().int().min(1).max(100).default(10)),
-  status: z.preprocess(blankToUndefined, z.enum(['New', 'Contacted', 'Qualified', 'Lost']).optional()),
+  // Shape only; membership in the configured stages is checked by validateStageQuery.
+  status: z.preprocess(blankToUndefined, z.string().regex(STAGE_KEY_PATTERN).optional()),
   source: z.preprocess(blankToUndefined, z.enum(['Website', 'Instagram', 'Referral']).optional()),
   search: z.preprocess(blankToUndefined, z.string().trim().max(100).optional()),
   sort: z.preprocess(blankToUndefined, z.enum(['latest', 'oldest']).default('latest')),

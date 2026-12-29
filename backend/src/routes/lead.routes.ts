@@ -16,6 +16,7 @@ import { authenticate } from '../middleware/auth';
 import { createLeadValidator, updateLeadValidator } from '../validators/lead.validator';
 import { validate } from '../middleware/validate';
 import { validateQuery } from '../middleware/validateQuery';
+import { validateStageQuery } from '../middleware/validateStageQuery';
 import { validateObjectIdParam } from '../middleware/validateObjectId';
 import { leadListQuerySchema } from '../schemas/leadQuery';
 import { RateLimiters } from '../middleware/rateLimiter';
@@ -27,7 +28,7 @@ export const createLeadRouter = ({ bulkImportLimiter }: Pick<RateLimiters, 'bulk
   // Every :id route rejects malformed ids with a 400 before touching the DB.
   router.param('id', validateObjectIdParam);
 
-  const listQuery = validateQuery(leadListQuerySchema);
+  const listQuery = [validateQuery(leadListQuerySchema), validateStageQuery];
 
   // Static paths are registered before '/:id' so they are not captured by it.
   router.get('/stats', getStats);

@@ -1,7 +1,8 @@
 import { Request } from 'express';
 import { Document, Types } from 'mongoose';
 
-export type LeadStatus = 'New' | 'Contacted' | 'Qualified' | 'Lost';
+/** A configured stage key (see models/Stage). */
+export type LeadStatus = string;
 export type LeadSource = 'Website' | 'Instagram' | 'Referral';
 export type UserRole = 'admin' | 'sales';
 
@@ -26,6 +27,7 @@ export interface ILead extends Document {
   assignedTo?: Types.ObjectId | null;
   createdBy: Types.ObjectId;
   /** Soft delete marker: a lead with deletedAt set is in the trash, not removed. */
+  stageEnteredAt?: Date;
   deletedAt?: Date | null;
   deletedBy?: Types.ObjectId | null;
   createdAt: Date;

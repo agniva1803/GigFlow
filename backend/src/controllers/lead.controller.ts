@@ -4,6 +4,7 @@ import Lead from '../models/Lead';
 import Activity from '../models/Activity';
 import User from '../models/User';
 import { AuthRequest, LeadStatus, LeadSource, ILead } from '../types';
+import { assertStage, defaultStageKey, stageKeys, listStages } from '../services/stages';
 import { sendSuccess } from '../utils/response';
 import { logActivity, buildUpdateActivities } from '../utils/activityLogger';
 import { notifyLeadChanges } from '../services/leadNotifications';
@@ -117,11 +118,12 @@ export const createLead = asyncHandler<AuthRequest>(async (req, res) => {
   };
 
   const assignee = await resolveAssignee(actor, null, assignedTo);
+  if (status !== undefined) await assertStage(status);
 
   const lead = await Lead.create({
     name,
     email,
-    status: status ?? 'New',
+    status: status ?? (await defaultStageKey()),
     source,
     notes,
     assignedTo: assignee ?? undefined,
@@ -167,6 +169,7 @@ export const updateLead = asyncHandler<AuthRequest>(async (req, res) => {
 
   const body = req.body as Record<string, unknown>;
   const assignee = await resolveAssignee(actor, lead, body['assignedTo']);
+  if (body['status'] !== undefined) await assertStage(String(body['status']));
 
   const before: Record<string, unknown> = {
     name: lead.name,
@@ -299,14 +302,13 @@ export const getStats = asyncHandler<AuthRequest>(async (req, res) => {
   const statusMap = Object.fromEntries(byStatus.map((s) => [s._id, s.count]));
   const sourceMap = Object.fromEntries(bySource.map((s) => [s._id, s.count]));
 
+  // One key per configured stage (zero-filled), so the UI never sees a hole.
+  const stages = await listStages();
+  const byStage: Record<string, number> = Object.fromEntries(stages.map((st) => [st.key, statusMap[st.key] ?? 0]));
+
   sendSuccess(res, {
     total,
-    byStatus: {
-      New: statusMap['New'] ?? 0,
-      Contacted: statusMap['Contacted'] ?? 0,
-      Qualified: statusMap['Qualified'] ?? 0,
-      Lost: statusMap['Lost'] ?? 0,
-    },
+    byStatus: byStage,
     bySource: {
       Website: sourceMap['Website'] ?? 0,
       Instagram: sourceMap['Instagram'] ?? 0,
@@ -345,7 +347,6 @@ interface BulkImportResult {
   error: string;
 }
 
-const VALID_STATUSES: LeadStatus[] = ['New', 'Contacted', 'Qualified', 'Lost'];
 const VALID_SOURCES: LeadSource[] = ['Website', 'Instagram', 'Referral'];
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
 const MAX_BULK_ROWS = 500;
@@ -368,6 +369,8 @@ export const bulkImportLeads = asyncHandler<AuthRequest>(async (req, res) => {
     throw new AppError(400, `Cannot import more than ${MAX_BULK_ROWS} rows in a single request`);
   }
 
+  const validStatuses = await stageKeys();
+  const fallbackStatus = await defaultStageKey();
   const errors: BulkImportResult[] = [];
   const valid: { name: string; email: string; status: LeadStatus; source: LeadSource; notes?: string }[] = [];
 
@@ -376,7 +379,7 @@ export const bulkImportLeads = asyncHandler<AuthRequest>(async (req, res) => {
     // Row values are untrusted: anything that is not a string is treated as missing.
     const name = typeof row?.name === 'string' ? row.name.trim() : '';
     const email = typeof row?.email === 'string' ? row.email.trim().toLowerCase() : '';
-    const statusRaw = typeof row?.status === 'string' ? row.status.trim() : 'New';
+    const statusRaw = typeof row?.status === 'string' ? row.status.trim() : fallbackStatus;
     const sourceRaw = typeof row?.source === 'string' ? row.source.trim() : '';
     const notes = typeof row?.notes === 'string' ? row.notes.trim().slice(0, 500) : undefined;
 
@@ -392,7 +395,8 @@ export const bulkImportLeads = asyncHandler<AuthRequest>(async (req, res) => {
       errors.push({ row: rowNum, name, email, error: `Source must be one of: ${VALID_SOURCES.join(', ')}` });
       return;
     }
-    const status = VALID_STATUSES.includes(statusRaw as LeadStatus) ? (statusRaw as LeadStatus) : 'New';
+    // An unknown or blank stage in a CSV falls back to the first stage rather than rejecting the row.
+    const status = validStatuses.includes(statusRaw) ? statusRaw : fallbackStatus;
 
     valid.push({ name, email, status, source: sourceRaw as LeadSource, notes });
   });

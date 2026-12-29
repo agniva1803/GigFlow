@@ -1,5 +1,5 @@
 import mongoose, { Schema } from 'mongoose';
-import { ILead, LeadStatus, LeadSource } from '../types';
+import { ILead, LeadSource } from '../types';
 
 const leadSchema = new Schema<ILead>(
   {
@@ -17,11 +17,17 @@ const leadSchema = new Schema<ILead>(
       trim: true,
       match: [/^\S+@\S+\.\S+$/, 'Please enter a valid email'],
     },
+    // A Stage.key. Validated against the configured stages in the controllers
+    // (it cannot be a static enum now that stages are configurable).
     status: {
       type: String,
-      enum: ['New', 'Contacted', 'Qualified', 'Lost'] as LeadStatus[],
       default: 'New',
+      trim: true,
+      maxlength: 30,
     },
+    // When the lead entered its current stage — the basis of "lead ageing".
+    // Documents created before this field existed fall back to createdAt.
+    stageEnteredAt: { type: Date, default: Date.now },
     source: {
       type: String,
       enum: ['Website', 'Instagram', 'Referral'] as LeadSource[],
@@ -59,6 +65,11 @@ const leadSchema = new Schema<ILead>(
 leadSchema.index({ createdBy: 1, deletedAt: 1, createdAt: -1 });
 leadSchema.index({ assignedTo: 1, deletedAt: 1, createdAt: -1 });
 leadSchema.index({ deletedAt: 1, createdAt: -1 });
+
+// Moving a lead to a different stage restarts its stage clock. Other edits do not.
+leadSchema.pre('save', function () {
+  if (!this.isNew && this.isModified('status')) this.stageEnteredAt = new Date();
+});
 
 const Lead = mongoose.model<ILead>('Lead', leadSchema);
 
