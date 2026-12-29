@@ -8,6 +8,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "seed": "ts-node-dev --transpile-only src/utils/seed.ts",
+    "seed:demo": "ts-node-dev --transpile-only src/utils/seedDemo.ts",
     "e2e:server": "ts-node --transpile-only src/e2e/server.ts",
     "eval": "ts-node-dev --transpile-only src/evals/cli.ts --",
     "test": "jest --runInBand",

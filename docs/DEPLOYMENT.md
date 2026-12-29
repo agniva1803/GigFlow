@@ -31,7 +31,8 @@ Build `npm install && npm run build`, start `npm start`. `@types/*` packages are
 
 - Network access: Render's outbound IPs change, so Atlas needs `0.0.0.0/0` on the free tier. The password is then the only barrier, so use a long one.
 - Use a database user that can read and write only the GigFlow database, not an Atlas admin.
-- **Never run the E2E suite, the evals or the seed script against this database.** All three refuse an Atlas URI.
+- **Never run the E2E suite, the evals or the seed script against this database.** The E2E suite and the evals refuse an Atlas URI outright. The seed scripts refuse it unless you type the database name to confirm, so don't.
+- **A public demo gets its own database.** Create a second database name on the same cluster (for example `gigflow_demo`), point a second Render service at it, and load it with `npm run seed:demo` using that URI plus `CONFIRM_SEED_DATABASE=gigflow_demo` (run from your own computer, never from Render). Share the printed password only with the people you want in. Re-running the command resets the demo; it never touches other databases.
 
 ## 2. Check a deployment
 

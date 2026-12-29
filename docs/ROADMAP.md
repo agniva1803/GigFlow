@@ -28,6 +28,7 @@ Constraint from the brief: keep the stack (React/TS/Vite/Tailwind/Zustand/TanSta
 | **M5.1** | A Copilot that needs no API key (built-in rule-based assistant), and a "Can't reach the server" message on sign-in | In the repo, **not yet deployed** — see "M5.1 notes" |
 | **M6.1** | Assignee picker (client-readiness brief, phase 1): `GET /api/users`, "Assigned to" on lead create/edit, Assignee column in the table | In the repo, **not yet deployed**. Sales users can only assign to themselves (the existing rule), so their list is just them |
 | **M6.2** | Sign-up and sign-in clarity (brief §2-3): visible password rules, 8-character minimum, errors next to the field or announced as an alert, labelled show/hide button, hard-coded demo credentials removed from the login page | In the repo, **not yet deployed**. Existing accounts with shorter passwords can still sign in. No forgot-password flow (needs an email service; documented as optional) |
+| **M6.3** | Demo data (brief §13): `npm run seed:demo`, a repeatable, non-destructive, synthetic dataset with a random or operator-chosen password | In the repo, **not yet run against any hosted database**. It only ever ran against a local throwaway one |
 
 ## M2 notes — decisions and known limits
 
