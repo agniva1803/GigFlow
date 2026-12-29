@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { authApi } from '../api/auth';
+import { apiErrorMessage } from '../lib/apiError';
 import { useAuthStore } from '../store/authStore';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -37,8 +38,7 @@ export const LoginPage = () => {
         navigate('/');
       }
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      toast.error(msg ?? 'Login failed');
+      toast.error(apiErrorMessage(err, 'Login failed'));
     } finally {
       setIsLoading(false);
     }

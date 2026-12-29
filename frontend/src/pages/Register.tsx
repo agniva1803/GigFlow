@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, User, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { authApi } from '../api/auth';
+import { apiErrorMessage } from '../lib/apiError';
 import { useAuthStore } from '../store/authStore';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -40,8 +41,7 @@ export const RegisterPage = () => {
         navigate('/');
       }
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      toast.error(msg ?? 'Registration failed');
+      toast.error(apiErrorMessage(err, 'Registration failed'));
     } finally {
       setIsLoading(false);
     }
