@@ -17,7 +17,9 @@ export interface Lead {
   source: LeadSource;
   notes?: string;
   createdBy: { _id: string; name: string; email: string } | string;
-  assignedTo?: { _id: string; name: string; email: string } | string;
+  assignedTo?: { _id: string; name: string; email: string } | string | null;
+  /** Set while the lead is in the trash (soft delete). */
+  deletedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -69,7 +71,7 @@ export interface CreateLeadData {
 
 export type UpdateLeadData = Partial<CreateLeadData>;
 
-export type ActivityAction = 'created' | 'status_changed' | 'assigned' | 'updated' | 'deleted' | 'note_added';
+export type ActivityAction = 'created' | 'status_changed' | 'assigned' | 'updated' | 'deleted' | 'restored' | 'note_added';
 
 export interface Activity {
   _id: string;

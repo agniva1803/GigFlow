@@ -50,6 +50,11 @@ export const leadsApi = {
     return response.data;
   },
 
+  restoreLead: async (id: string) => {
+    const response = await api.post<ApiResponse<Lead>>(`/leads/${id}/restore`);
+    return response.data;
+  },
+
   getStats: async () => {
     const response = await api.get<ApiResponse<LeadStats>>('/leads/stats');
     return response.data;

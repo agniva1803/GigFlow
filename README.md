@@ -121,28 +121,53 @@ readable timeline entries instead of one vague "lead updated" line. No-op update
 ### Authentication & authorization
 - JWT auth, bcrypt password hashing (12 rounds), `select: false` on the password
   field so it is never accidentally serialized.
-- Two roles — **admin** (sees and manages every lead) and **sales** (scoped to
-  leads they created). Enforced server-side on every read and write, not just hidden
-  in the UI.
+- Two roles — **admin** (sees and manages every lead) and **sales** (sees leads they
+  created *or* that are assigned to them). Every rule lives in one module,
+  [`policies/leadAccess.ts`](backend/src/policies/leadAccess.ts): who can view, edit,
+  delete, restore and assign. Enforced server-side on every read and write, not just
+  hidden in the UI.
+- **Assignment rules:** an admin can assign a lead to anyone; a sales rep can only
+  assign a lead to themselves (or release one that is theirs). The assignee id must be
+  a valid, existing user. An assignee can work the lead (edit, change status) but cannot
+  delete or restore it — they are not its owner.
+- The user is **re-loaded on every request**, so a demoted or deleted account loses
+  access immediately instead of when its token expires. Tokens are signed and verified
+  with an explicit HS256 algorithm.
+- The server **refuses to start** on unsafe configuration: JWT secret under 32 chars or
+  a placeholder, wildcard `CLIENT_URL`, missing `MONGODB_URI` — all problems reported at
+  once (`config/env.ts`).
 - Public registration always creates a `sales` account. A client-supplied `role`
   field is never honored on that endpoint — accepting it would let anyone register
   as admin and get cross-tenant read access. Admin accounts are provisioned via the
-  seed script. This is covered by a dedicated test
+  seed CLI. This is covered by a dedicated test
   (`always creates a "sales" account ... even if the request body claims role=admin`).
-- Login returns an identical error for "wrong password" and "email not found," to
-  avoid leaking which emails are registered.
+- Login returns an identical error for "wrong password" and "email not found," and does
+  the same amount of bcrypt work in both cases, so response time does not reveal which
+  emails are registered.
 
 ### Activity audit trail
-- Every create, update, and delete writes to an `Activity` collection with the
+- Every create, update, delete and restore writes to an `Activity` collection with the
   actor, the action, and — for updates — the specific field, the before value, and
-  the after value.
+  the after value. Deleting a lead **never removes its history**.
 - Surfaced as a timeline on the lead detail page (`GET /leads/:id/activity`).
 - Audit writes are intentionally non-fatal: if the activity log fails to write, the
   parent request still succeeds. An audit trail that can break your CRUD endpoint
   is worse than no audit trail.
 
+### Soft delete and restore
+- `DELETE /api/leads/:id` moves a lead to the trash (`deletedAt`, `deletedBy`); it
+  disappears from lists, search, stats and exports, but the lead and its audit trail
+  stay in the database. `POST /api/leads/:id/restore` brings it back and is audited.
+- Only an admin or the lead's creator can delete or restore. To everyone else a trashed
+  lead is a 404 — its existence is not revealed. `GET /api/leads/trash` lists what you may
+  restore. In the UI, deleting shows an **Undo** toast.
+- A trashed lead cannot be edited until restored (409).
+
 ### Email notifications
-- Fires when a lead is reassigned or its status changes.
+- Fires when a lead is assigned to someone, or the status of a lead assigned to them
+  changes. Nobody is emailed about their own action. Names are HTML-escaped and subjects
+  stripped of line breaks, so a lead called `<script>…` or containing `\r\nBcc:` cannot
+  inject markup or headers.
 - Backed by a small abstraction (`utils/email.ts`): if SMTP env vars are set, it
   sends via `nodemailer`; if not, it logs the email to the console. This means the
   feature is fully exercised in local/demo environments with zero configuration,
@@ -158,14 +183,17 @@ readable timeline entries instead of one vague "lead updated" line. No-op update
 - Capped at 500 rows per request and rate-limited to 10 requests/hour per IP.
 
 ### Filtering, search, pagination
-- Server-side `status`/`source` filters, case-insensitive name/email search, sort
+- Server-side `status`/`source` filters, case-insensitive name/email search (the search
+  text is regex-escaped and length-capped, so `.*` or `(a+)+$` match literally), sort
   by latest/oldest, and cursor-free page/limit pagination with `hasNext`/`hasPrev`
   metadata — all computed in MongoDB, not in application memory.
 
 ### CSV export
 - Streams a CSV of the leads matching the *current* filters (not just the current
   page), so exporting after filtering by `status=Qualified` exports only qualified
-  leads.
+  leads. Cells beginning with `= + - @` are prefixed with `'` so a malicious lead name
+  cannot run as a spreadsheet formula, and the export is capped at 5,000 rows
+  (`X-Export-Truncated: true` when it is cut).
 
 ## Tech stack
 
@@ -176,12 +204,12 @@ readable timeline entries instead of one vague "lead updated" line. No-op update
 | Styling | Tailwind CSS | Utility classes plus CSS custom properties for theming, no runtime CSS-in-JS cost |
 | CSV parsing | papaparse | Correctly handles quoted/escaped CSV — a regex split silently corrupts real-world exports |
 | Backend | Node.js, Express, TypeScript | |
-| Validation | express-validator | Declarative request validation, consistent error shape |
+| Validation | express-validator (request bodies), zod (env + query strings) | Declarative validation; zod also types the parsed config and query |
 | Database | MongoDB + Mongoose | Schema-level validation, indexes on the fields the dashboard actually filters/sorts by |
 | Auth | jsonwebtoken, bcryptjs | |
 | Security | helmet, express-rate-limit | Security headers + abuse mitigation on auth and bulk-import routes |
 | Email | nodemailer | Swappable transport; logs instead of sending when unconfigured |
-| API docs | swagger-jsdoc, swagger-ui-express | Live, interactive docs served at `/api-docs` |
+| API docs | swagger-ui-express (hand-written OpenAPI 3 spec) | Live, interactive docs served at `/api-docs` |
 | Testing | Jest, Supertest, mongodb-memory-server | Tests run against a real in-memory MongoDB, not a mocked query builder |
 | CI/CD | GitHub Actions | Typecheck, lint, test, and build on every push to `main` |
 | Deployment | Vercel (frontend), Render (backend), MongoDB Atlas | |
@@ -193,14 +221,17 @@ GigFlow/
 ├── .github/workflows/ci.yml        # typecheck + lint + Jest + build, both apps
 ├── backend/
 │   ├── src/
-│   │   ├── __tests__/              # auth.test.ts, leads.test.ts, setup.ts
-│   │   ├── config/                 # database connection, swagger spec
-│   │   ├── controllers/            # auth, lead (CRUD, stats, bulk import, activity)
-│   │   ├── middleware/             # auth (JWT/RBAC), rate limiter, validation, errors
+│   │   ├── __tests__/              # 8 suites: auth, leads, lead-lifecycle, policy, security, injection, config, seedGuard
+│   │   ├── config/                 # env validation (zod), database connection, swagger spec
+│   │   ├── controllers/            # auth, lead (CRUD, soft delete/restore, stats, bulk import, activity)
+│   │   ├── middleware/             # auth (JWT + live user check), rate limiter, validation, error handler
 │   │   ├── models/                 # User, Lead, Activity (Mongoose schemas)
-│   │   ├── routes/                 # Express routers per resource
+│   │   ├── policies/               # leadAccess — the single permission module
+│   │   ├── routes/                 # Express router factories per resource
+│   │   ├── schemas/                # zod query-string schemas
+│   │   ├── services/               # lead notifications
 │   │   ├── types/                  # shared TypeScript interfaces
-│   │   ├── utils/                  # JWT, response shape, activity logger, email, seed
+│   │   ├── utils/                  # JWT, errors, CSV/escaping helpers, activity logger, email, seed CLI + guard
 │   │   └── validators/             # express-validator chains
 │   ├── jest.config.js
 │   └── Dockerfile
@@ -226,7 +257,7 @@ GigFlow/
 ## Local setup
 
 ### Prerequisites
-Node.js 18+, and either a local MongoDB instance or a free
+Node.js 20.19+ (Mongoose 9), and either a local MongoDB instance or a free
 [MongoDB Atlas](https://www.mongodb.com/cloud/atlas) cluster.
 
 ```bash
@@ -239,7 +270,8 @@ cd GigFlow
 ```bash
 cd backend
 cp .env.example .env
-# Fill in MONGODB_URI and JWT_SECRET at minimum
+# Set MONGODB_URI, JWT_SECRET (>= 32 random chars: openssl rand -hex 48) and CLIENT_URL.
+# The server will not start with a placeholder secret or a wildcard CLIENT_URL.
 npm install
 npm run dev          # http://localhost:5000
 ```
@@ -260,8 +292,13 @@ cd backend
 npm run seed
 ```
 
-Creates `admin@gigflow.com` / `admin123` (admin), `sales@gigflow.com` / `sales123`
-(sales), 10 sample leads, and a matching activity log entry for each.
+Creates 2 users (`admin@gigflow.com`, `sales@gigflow.com`), 10 sample leads (3 assigned
+to the sales user) and their activity entries. On a **local** database the demo
+passwords are `admin12345` / `sales12345`. The seed **wipes** users, leads and activity,
+so it is a CLI only (there is no HTTP route) and it refuses to run when
+`NODE_ENV=production`, or against any non-local database unless you set
+`CONFIRM_SEED_DATABASE=<exact db name>` **and** `SEED_ADMIN_PASSWORD` /
+`SEED_SALES_PASSWORD` (≥ 12 chars) — no default password is ever used on a remote DB.
 
 ## Running tests
 
@@ -270,6 +307,10 @@ cd backend
 npm test                # Jest + Supertest against an in-memory MongoDB
 npm run test:coverage   # same, with a coverage report
 ```
+
+`mongodb-memory-server` downloads a real MongoDB 7 binary. If your network blocks that,
+point the tests at any reachable server with `TEST_MONGODB_URI=mongodb://…/something_test`
+(the database name must contain `test` — every collection is emptied after each test).
 
 Tests spin up a real `mongodb-memory-server` instance per run rather than mocking
 Mongoose's query builder — `.find().sort().populate()` chains are easy to mock
@@ -290,6 +331,15 @@ semantics. Coverage includes:
   row number and reason, and an empty payload is rejected.
 - **Stats**: per-status and per-source aggregates are correctly scoped to the
   requesting user's role.
+- **Assignment & permissions**: a rep cannot assign to a colleague or to a user that
+  does not exist; assignees see and can work their leads but cannot delete them; the
+  full permission matrix is unit-tested.
+- **Soft delete**: hidden from lists/stats/exports, history retained, 404 for outsiders,
+  restore audited, double-delete and edit-while-trashed rejected.
+- **Security regressions**: config validation, CORS allow-list, JWT algorithm pinning,
+  role re-check, login timing, regex/operator/CSV/email injection, error-message leakage,
+  rate limiting, seed guard. Each fix was mutation-checked (see
+  [docs/AUDIT.md](docs/AUDIT.md)).
 
 CI (`.github/workflows/ci.yml`) runs this full suite, a TypeScript typecheck, ESLint,
 and a production build for both apps on every push and pull request to `main`.
@@ -298,12 +348,15 @@ and a production build for both apps on every push and pull request to `main`.
 
 ```bash
 cp .env.example .env
-# set JWT_SECRET in .env
-docker-compose up --build
+# set JWT_SECRET and MONGO_ROOT_PASSWORD in .env  (openssl rand -hex 48)
+docker compose up --build
 ```
 
-Brings up MongoDB, the backend (`:5000`), and the frontend behind Nginx (`:80`) with
-a health-checked startup order.
+Brings up MongoDB (with authentication, **no published port**), the API (reachable only
+through nginx at `/api`) and the web app on <http://localhost:8080>. Both images run as
+non-root users; the API has a health check. Compose refuses to start if the two secrets
+are missing. *Note: the images have not been built in CI yet — see
+[docs/AUDIT.md](docs/AUDIT.md#7-not-verified--read-this-before-trusting-the-rest).*
 
 ## API reference
 
@@ -318,22 +371,24 @@ other request just works.
 | Method | Endpoint | Auth | Notes |
 |---|---|---|---|
 | POST | `/api/auth/register` | — | Always creates a `sales` account |
-| POST | `/api/auth/login` | — | Rate-limited: 20 attempts / 15 min |
+| POST | `/api/auth/login` | — | Rate-limited: 20 attempts / 15 min (`RATE_LIMIT_*` env) |
 | GET | `/api/auth/me` | ✅ | Current user |
 
 ### Leads
 
 | Method | Endpoint | Auth | Role | Notes |
 |---|---|---|---|---|
-| GET | `/api/leads` | ✅ | any | `page`, `limit`, `status`, `source`, `search`, `sort` |
-| POST | `/api/leads` | ✅ | any | |
-| GET | `/api/leads/:id` | ✅ | owner/admin | |
-| PUT | `/api/leads/:id` | ✅ | owner/admin | Diffs changed fields, writes activity + email |
-| DELETE | `/api/leads/:id` | ✅ | owner/admin | |
-| GET | `/api/leads/:id/activity` | ✅ | owner/admin | Audit trail, newest first |
+| GET | `/api/leads` | ✅ | any | Visible leads. `page`, `limit` (≤100), `status`, `source`, `search` (≤100), `sort` — invalid values are a 400 |
+| POST | `/api/leads` | ✅ | any | `assignedTo`: admin → any user; sales → self only |
+| GET | `/api/leads/:id` | ✅ | creator / assignee / admin | |
+| PUT | `/api/leads/:id` | ✅ | creator / assignee / admin | Whitelisted fields; diffs changes → activity + email. 409 if trashed |
+| DELETE | `/api/leads/:id` | ✅ | creator / admin | **Soft delete** (to trash); history kept |
+| POST | `/api/leads/:id/restore` | ✅ | creator / admin | Restore from trash; 409 if not trashed |
+| GET | `/api/leads/trash` | ✅ | any | Trashed leads you may restore (admin: all) |
+| GET | `/api/leads/:id/activity` | ✅ | creator / assignee / admin | Audit trail, newest first (also for trashed leads) |
 | POST | `/api/leads/bulk-import` | ✅ | any | Max 500 rows; rate-limited: 10/hour |
-| GET | `/api/leads/stats` | ✅ | any | Scoped to caller's role |
-| GET | `/api/leads/export/csv` | ✅ | any | Respects active filters |
+| GET | `/api/leads/stats` | ✅ | any | Scoped to the caller's visible leads |
+| GET | `/api/leads/export/csv` | ✅ | any | Respects active filters; max 5,000 rows |
 
 ## Database schema
 
@@ -345,13 +400,15 @@ User
 Lead
 ├─ name, email, status: New|Contacted|Qualified|Lost, source: Website|Instagram|Referral
 ├─ notes (optional, max 500 chars)
-├─ createdBy → User   (ownership boundary for RBAC)
-├─ assignedTo → User  (optional; drives email notifications)
-└─ indexes: status, source, createdAt, text(name, email)
+├─ createdBy → User   (owner)
+├─ assignedTo → User  (optional; grants view/edit; drives email notifications)
+├─ deletedAt, deletedBy  (soft delete; null = live)
+└─ indexes: (createdBy, deletedAt, createdAt↓), (assignedTo, deletedAt, createdAt↓),
+            (deletedAt, createdAt↓)
 
 Activity
 ├─ lead → Lead, actor → User
-├─ action: created|status_changed|assigned|updated|deleted|note_added
+├─ action: created|status_changed|assigned|updated|deleted|restored|note_added
 ├─ field, fromValue, toValue   (present on diff-based entries)
 ├─ message   (human-readable, e.g. 'Status changed from "New" to "Contacted"')
 └─ index: (lead, createdAt) — timeline queries are O(log n)
@@ -359,31 +416,34 @@ Activity
 
 ## Security notes
 
-A few things worth calling out explicitly, since they're the kind of detail that's
-easy to get wrong silently:
+The full audit, with a regression test named for every fix, is in
+[docs/AUDIT.md](docs/AUDIT.md). In short:
 
-- **No client-controlled roles.** Registration cannot set `role: admin` — see
-  [Authentication & authorization](#authentication--authorization) above. This was
-  caught and fixed during a security review of this exact codebase.
-- **The database-reset seed route is off by default.** `/api/seed/run` only exists
-  if both `ENABLE_SEED_ROUTE=true` and `SEED_SECRET` are set in the environment —
-  otherwise it 404s as if it doesn't exist. It is not wired to a hardcoded secret
-  anywhere in source control.
-- **Ownership is enforced server-side, on every request**, not inferred from what
-  the UI happens to show. A sales rep hitting `PUT /api/leads/:id` for a lead they
-  don't own gets a 403 regardless of what the client sends.
-- **Login errors don't leak account existence** — invalid password and unknown
-  email return the identical message and status code.
-- **Rate limiting is tiered**: 20/15min on auth endpoints (the highest-value
-  brute-force target), 10/hour on bulk import (the most expensive single request,
-  up to 500 writes), 300/15min on everything else under `/api`.
+- **Fail-fast configuration.** No insecure defaults: weak/placeholder `JWT_SECRET`,
+  wildcard CORS and missing DB config stop the server from booting.
+- **CORS is an exact-origin allow-list** (`CLIENT_URL`, comma-separated), never `*`.
+- **No client-controlled roles**, and the role is **re-read from the database on every
+  request** (a demoted/deleted user loses access immediately).
+- **Ownership and assignment are enforced server-side** by one policy module.
+- **Injection hardening:** search text is escaped; query strings are schema-validated
+  (`?status[$ne]=x` → 400); Mongoose `sanitizeFilter` is on; CSV cells are
+  formula-neutralised; email HTML/subjects are escaped/sanitised.
+- **Errors don't leak:** unexpected failures return a generic 500; details go to the
+  server log only.
+- **Rate limiting is tiered and proxy-aware:** auth 20/15 min, bulk import 10/hour,
+  everything else 300/15 min; `TRUST_PROXY` makes the limiter see real client IPs behind
+  Render/nginx.
+- **Demo seeding is CLI-only and guarded** — there is no database-wiping HTTP route.
+- **Known gap:** the JWT is stored in `localStorage`. There is no XSS sink in the code
+  today, but an HttpOnly-cookie design is the stronger option and is tracked as an open
+  decision in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Deployment
 
 | Service | Platform | Notes |
 |---|---|---|
 | Frontend | [Vercel](https://vercel.com) | `frontend/` as root, `VITE_API_URL` pointed at the Render backend |
-| Backend | [Render](https://render.com) | `backend/` as root, build `npm install && npm run build`, start `node dist/server.js` |
+| Backend | [Render](https://render.com) | `backend/` as root, build `npm install && npm run build`, start `node dist/server.js`. **Required env:** `MONGODB_URI`, `JWT_SECRET` (≥ 32 chars), `CLIENT_URL` (exact Vercel origin), `TRUST_PROXY=1` — the API will not start without valid values |
 | Database | [MongoDB Atlas](https://mongodb.com/cloud/atlas) | Free M0 tier, Mumbai region |
 
 `render.yaml` and `docker-compose.yml` are both included if you'd rather deploy via

@@ -1,0 +1,110 @@
+# GigFlow — repository audit and Milestone 1 outcome
+
+Audit date: 29 Dec 2026. Baseline: `main` at `da5d146`. Result: branch `feature/reactivation-m1-security`.
+
+This document separates **what was verified by running it** from **what was not**. Section 7 lists exactly what could not be run.
+
+## 1. Existing functionality (baseline)
+
+JWT auth with `admin`/`sales` roles; lead CRUD with status/source filters, search, sort and pagination; dashboard stats; per-lead activity timeline; bulk CSV import; CSV export; email notifications (SMTP or console); Swagger UI; Jest/Supertest suite; GitHub Actions CI; Docker files; Vercel + Render + Atlas deployment. All of it was kept; nothing was removed except the HTTP seed route (see S4).
+
+## 2. Architecture
+
+```mermaid
+flowchart LR
+  B[Browser<br/>React · Zustand · TanStack Query] -->|HTTPS, Bearer JWT| V[Vercel static hosting]
+  B -->|/api| R[Render: Express API]
+  subgraph API[Express API]
+    direction TB
+    M1[helmet · CORS allow-list · 1 MB body limit · rate limits]
+    M2[authenticate: verify HS256 + reload user]
+    M3[zod / express-validator input validation]
+    P[policies/leadAccess — the one permission module]
+    C[controllers → services]
+  end
+  R --> API
+  API -->|Mongoose 9| A[(MongoDB Atlas<br/>users · leads · activities)]
+  API -.->|nodemailer| S[SMTP / console in dev]
+```
+
+Request path for a lead mutation: `rate limit → authenticate (DB re-check of role) → validate → controller → leadAccess policy → Mongoose → Activity log → notification (non-fatal)`.
+
+## 3. Findings and status after Milestone 1
+
+Severity is my judgement. "Test" names the regression test that fails if the fix is removed (verified by mutation, section 6).
+
+| ID | Sev | Finding in baseline | Status | Regression test |
+|---|---|---|---|---|
+| S1 | High | `assignedTo` accepted any value: a sales rep could hand a lead to any user, and non-existent ids were stored | Fixed: policy (`sales` → self only) + existence check + `isMongoId` | `lead-lifecycle › lead assignment` |
+| S2 | High | CORS was `origin: '*'` with `credentials: true` | Fixed: exact-origin allow-list from `CLIENT_URL`; `*` rejected at boot | `config › CORS allow-list` |
+| S3 | High | JWT secret placeholders were accepted (`.env.example`, compose default `change-this-in-production-super-secret`) | Fixed: boot fails unless secret ≥ 32 chars and not a placeholder; compose has no default | `config › config validation` |
+| S4 | High | `/api/seed/run` wiped the DB over HTTP, with hard-coded demo passwords printed in the response | Fixed: route deleted; seed is a CLI that refuses production, refuses remote DBs without `CONFIRM_SEED_DATABASE=<db>`, and uses no default passwords on remote DBs | `seedGuard`, `security › seed route no longer exists` |
+| S5 | Med | Search text went straight into `new RegExp()` (regex injection, ReDoS, `(` → 500) | Fixed: escaped, length-capped | `injection › search is matched literally` |
+| S6 | Med | Query params unvalidated (`?status[$ne]=x`, `limit=1e9`, `page=abc`) | Fixed: zod schema on list/export/trash | `injection › query-string operator injection` |
+| S7 | Med | CSV export did not neutralise `= + - @` cells (formula injection) and was unbounded | Fixed: cells prefixed with `'`; 5,000-row cap with `X-Export-Truncated` | `injection › CSV formula injection` |
+| S8 | Med | Lead and user names were interpolated into email HTML and the subject unescaped | Fixed: HTML-escaped; CR/LF/control chars stripped from subjects | `injection › email HTML and header injection` |
+| S9 | Med | Delete removed the lead **and its whole audit trail** | Fixed: soft delete + restore; history kept and still readable | `lead-lifecycle › soft delete and restore` |
+| S10 | Med | Role was read from the JWT and never re-checked: a demoted/deleted user kept access until expiry | Fixed: `authenticate` reloads the user; HS256 pinned on sign and verify | `security › authentication re-checks…`, `config › JWT hardening` |
+| S11 | Med | Login did a bcrypt compare only for known emails (timing reveals registered emails) | Fixed: dummy compare. Measured on this build: unknown email 310.7 ms vs known email/wrong password 310.0 ms (ratio 1.00, median of 6, local) | `security › login does not reveal…` |
+| S12 | Med | Non-string `password` (`{"$ne":""}`) reached `bcrypt.compare` and returned a 500. **Found by the new injection tests, not by review** | Fixed: `isString()` on password/name | `injection › register and login reject non-string…` |
+| S13 | Med | Unhandled errors: malformed JSON, bad ObjectId and driver errors surfaced as 500s or leaked messages/stacks | Fixed: `AppError` + central handler; generic 500 body; `:id` validated | `security › error handling does not leak internals`, `lead-lifecycle › malformed ids` |
+| S14 | Low | Mass assignment risk on `PUT` (`findByIdAndUpdate` with body fields) | Fixed: explicit field whitelist | `lead-lifecycle › field whitelist on update` |
+| S15 | Low | Rate limiting behind Render keyed on the proxy IP (one user could throttle everyone) | Fixed: `TRUST_PROXY` (default 1 in production) | `security › rate limiting` |
+| S16 | Low | 10 MB JSON body limit; `X-Powered-By` exposed | Fixed: 1 MB, header disabled | `security › error handling`, `transport and headers` |
+| S17 | Info | Stats `aggregate()` needed real ObjectIds (the dashboard bug fixed earlier) | Structural fix: one `visibilityFilter()` used for list, count, stats and export | `lead-lifecycle`, `leads` |
+| D1 | Low | Index set did not match the access patterns; text index unused by regex search | Fixed: compound `(createdBy|assignedTo, deletedAt, createdAt)` indexes | — (no behavioural test; see "not verified") |
+
+### JWT storage and XSS review
+
+The frontend keeps the token in `localStorage` (`store/authStore.ts`, `api/axios.ts`). I searched `frontend/src` for `dangerouslySetInnerHTML`, `innerHTML`, `eval` and `document.write`: **none exist**, and React escapes interpolated text, so there is no known XSS sink today. The residual risk is that any future XSS or compromised dependency can read the token. **This is not fixed in M1.** The fix is an `HttpOnly; Secure; SameSite` cookie, which needs a same-origin `/api` path on Vercel (a rewrite) — it changes auth and deployment, so it is an open decision (see ROADMAP, Q1). Mitigations in place: 7-day default expiry, server-side role re-check, helmet headers.
+
+## 4. Dependency audit (`npm audit --omit=dev`, run 29 Dec 2026)
+
+| | Original `main` lockfile | This branch |
+|---|---|---|
+| Backend | **16** (4 critical, 6 high, 6 moderate) | **0** |
+| Frontend | **5** (5 high) | **0** |
+
+Original backend criticals: `mongoose`/`mongodb` (SRV redirect, sanitizeFilter bypass), `cross-spawn`, `proxy-addr` (IP spoofing). Highs included `nodemailer`, `body-parser`, `js-yaml`, `ip-address`. Fixes: Mongoose 9.13.4, nodemailer 10.6.2, `swagger-jsdoc` removed (it was only used with `apis: []` and carried the `glob`/`minimatch`/`js-yaml` advisories), `npm audit fix` for the rest. Advisory counts change daily; re-run `npm audit` before relying on this table.
+
+Consequence: `engines.node` is now `>=20.19.0` (Mongoose 9, nodemailer 10).
+
+## 5. Tests
+
+| | Baseline | Now |
+|---|---|---|
+| Backend suites / tests | 2 / 28 | 8 / 176 (all passing against FerretDB 1.24 locally; CI uses real MongoDB 7 — see section 7) |
+| Frontend tests | none | none (Playwright is Milestone 5) |
+
+Added: config validation, CORS, JWT hardening, policy matrix, assignment, assignee permissions, soft delete/restore/trash, audit-history retention, notification rules, injection (regex, operators, CSV, email), error handling, rate limits, seed guard.
+
+## 6. Mutation check of the regression tests
+
+For 27 distinct fixes I temporarily reverted the fix in the source, ran the relevant suite, and restored it. **All 27 made at least one test fail.** (A first variant of the "deleted user's token" mutation did not compile; a compiling variant was caught.) One mutation I did *not* count as a gap: removing the `:id` ObjectId validator still yields a 400, because the error handler also maps Mongoose `CastError` to 400 — that is deliberate defence in depth.
+
+## 7. Not verified — read this before trusting the rest
+
+- **Docker images were never built**: this environment has the Docker CLI but no daemon. What *was* run: `docker compose config` (syntax, required-variable errors, no published Mongo port), and a manual simulation of the backend Dockerfile stages (`npm ci` + build, then `npm ci --omit=dev`). Build the images yourself with `docker compose up --build` before relying on them.
+- **GitHub Actions was not run.** CI config was changed only to Node 22. The first run on GitHub is the real test.
+- **Tests ran on FerretDB 1.24 (SQLite backend), not real MongoDB**, because the sandbox cannot download a `mongod` binary. CI uses `mongodb-memory-server` (real MongoDB 7). Behavioural differences are possible; the CI run will tell.
+- **Nothing was deployed or checked on Render/Vercel/Atlas.** The compiled build was booted locally with production env: it served `/health`, enforced CORS, 404'd the seed route, and refused to start with a placeholder secret, `CLIENT_URL=*`, or no `MONGODB_URI`.
+- **Index changes (D1) were not performance-tested.**
+- **Backend `npm run lint` does not work** (script references ESLint, which is not installed or configured; it was already like this and CI does not run it). Frontend `eslint` and `tsc -b` pass.
+- **Login-timing figure** is from one local run (median of 6), not a benchmark.
+
+## 8. Deployment blockers and required changes before merging to `main`
+
+The API now **refuses to start on unsafe configuration**. On Render, set these first, otherwise the deploy will crash on boot (by design):
+
+| Variable | Value |
+|---|---|
+| `JWT_SECRET` | new random value, ≥ 32 chars (`openssl rand -hex 48`). Rotating it logs everyone out |
+| `CLIENT_URL` | `https://gig-flow-nu-one.vercel.app` (exact origin, no path, no `*`) |
+| `MONGODB_URI` | unchanged — but **rotate the Atlas password**, it was shared in chat earlier |
+| `TRUST_PROXY` | `1` (also the production default) |
+
+Also: revoke every GitHub token pasted into earlier chat messages. If the server cannot reach MongoDB on boot it now exits non-zero (Render restarts it and the failure is visible) instead of staying up and failing every request.
+
+## 9. Plan
+
+See [ROADMAP.md](ROADMAP.md).

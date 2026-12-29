@@ -9,6 +9,7 @@ import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { LeadForm } from '../components/leads/LeadForm';
 import { ActivityTimeline } from '../components/leads/ActivityTimeline';
+import { showLeadDeletedToast } from '../components/leads/UndoDeleteToast';
 import { useAuthStore } from '../store/authStore';
 
 const formatDate = (dateStr: string) =>
@@ -36,10 +37,13 @@ export const LeadDetailPage = () => {
 
   const deleteMutation = useMutation({
     mutationFn: leadsApi.deleteLead,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['leads'] });
-      queryClient.invalidateQueries({ queryKey: ['lead-stats'] });
-      toast.success('Lead deleted');
+    onSuccess: (_data, leadId) => {
+      const refresh = () => {
+        queryClient.invalidateQueries({ queryKey: ['leads'] });
+        queryClient.invalidateQueries({ queryKey: ['lead-stats'] });
+      };
+      refresh();
+      showLeadDeletedToast(leadId, refresh);
       navigate('/leads');
     },
     onError: () => toast.error('Failed to delete lead'),
@@ -182,10 +186,10 @@ export const LeadDetailPage = () => {
         />
       </Modal>
 
-      <Modal isOpen={isDeleteOpen} onClose={() => setIsDeleteOpen(false)} title="Delete Lead" size="sm">
+      <Modal isOpen={isDeleteOpen} onClose={() => setIsDeleteOpen(false)} title="Delete lead" size="sm">
         <div className="space-y-4">
           <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-            Are you sure you want to delete this lead? This action cannot be undone.
+            Move this lead to the trash? Its activity history is kept and you can undo this right after.
           </p>
           <div className="flex gap-3">
             <Button variant="secondary" onClick={() => setIsDeleteOpen(false)} className="flex-1">
