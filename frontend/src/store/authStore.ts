@@ -9,13 +9,23 @@ interface AuthState {
   logout: () => void;
 }
 
-const storedUser = localStorage.getItem('user');
-const storedToken = localStorage.getItem('token');
+// A corrupt or unavailable localStorage must not stop the app from booting: treat it as signed out.
+const readStored = (): { user: User | null; token: string | null } => {
+  try {
+    const rawUser = localStorage.getItem('user');
+    const token = localStorage.getItem('token');
+    const user = rawUser ? (JSON.parse(rawUser) as User) : null;
+    return user && token ? { user, token } : { user: null, token: null };
+  } catch {
+    return { user: null, token: null };
+  }
+};
+const stored = readStored();
 
 export const useAuthStore = create<AuthState>((set) => ({
-  user: storedUser ? (JSON.parse(storedUser) as User) : null,
-  token: storedToken,
-  isAuthenticated: !!storedToken,
+  user: stored.user,
+  token: stored.token,
+  isAuthenticated: !!stored.token,
 
   setAuth: (user: User, token: string) => {
     localStorage.setItem('user', JSON.stringify(user));

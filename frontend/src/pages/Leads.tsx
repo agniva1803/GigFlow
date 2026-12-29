@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Upload } from 'lucide-react';
+import { Plus, Upload, LayoutGrid, Table2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { leadsApi } from '../api/leads';
 import type { LeadFilters } from '../types';
@@ -11,6 +11,20 @@ import { LeadForm } from '../components/leads/LeadForm';
 import { BulkImportModal } from '../components/leads/BulkImportModal';
 import { Button } from '../components/ui/Button';
 import { useDebounce } from '../hooks/useDebounce';
+import { useStages } from '../hooks/useStages';
+import { KanbanBoard } from '../components/pipeline/KanbanBoard';
+
+type View = 'board' | 'table';
+const VIEW_KEY = 'gigflow:leads-view';
+const BOARD_LIMIT = 100; // the API's page-size ceiling
+
+const readView = (): View => {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'board';
+  } catch {
+    return 'board';
+  }
+};
 
 const DEFAULT_FILTERS: LeadFilters = {
   page: 1,
@@ -27,10 +41,26 @@ export const LeadsPage = () => {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [view, setViewState] = useState<View>(readView);
+  const { stages } = useStages();
+
+  const setView = (v: View) => {
+    setViewState(v);
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      /* storage unavailable: the choice just won't persist */
+    }
+  };
 
   const debouncedSearch = useDebounce(searchInput, 400);
 
-  const queryFilters = { ...filters, search: debouncedSearch || undefined };
+  // The board shows everything that matches in one page (no per-column paging); the table pages normally.
+  const queryFilters = {
+    ...filters,
+    search: debouncedSearch || undefined,
+    ...(view === 'board' ? { page: 1, limit: BOARD_LIMIT } : {}),
+  };
 
   const { data, isLoading } = useQuery({
     queryKey: ['leads', queryFilters],
@@ -59,7 +89,7 @@ export const LeadsPage = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-display font-bold" style={{ color: 'var(--text-primary)' }}>
             Leads
@@ -70,7 +100,21 @@ export const LeadsPage = () => {
               : 'Manage your leads pipeline'}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="inline-flex rounded-xl p-0.5" role="group" aria-label="View" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
+            {([['board', LayoutGrid, 'Board'], ['table', Table2, 'Table']] as const).map(([v, Icon, label]) => (
+              <button
+                key={v}
+                onClick={() => setView(v)}
+                aria-pressed={view === v}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-xs font-medium transition-colors ${view === v ? 'bg-white dark:bg-slate-700 shadow-sm' : ''}`}
+                style={{ color: view === v ? 'var(--text-primary)' : 'var(--text-muted)' }}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {label}
+              </button>
+            ))}
+          </div>
           <Button variant="secondary" onClick={() => setIsImportOpen(true)}>
             <Upload className="w-4 h-4" />
             Import CSV
@@ -104,7 +148,7 @@ export const LeadsPage = () => {
               onClick={() => handleFiltersChange({ status: '', page: 1 })}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 hover:bg-brand-100 transition-colors"
             >
-              Status: {filters.status} ×
+              Stage: {stages.find((s) => s.key === filters.status)?.label ?? filters.status} ×
             </button>
           )}
           {filters.source && (
@@ -128,13 +172,23 @@ export const LeadsPage = () => {
         </div>
       )}
 
-      {/* Table */}
-      <LeadTable
-        leads={leads}
-        isLoading={isLoading}
-        pagination={pagination}
-        onPageChange={(page) => handleFiltersChange({ page })}
-      />
+      {view === 'board' ? (
+        <>
+          {pagination && pagination.total > BOARD_LIMIT && (
+            <p className="text-xs rounded-xl px-3 py-2 bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300" role="status">
+              Showing the latest {BOARD_LIMIT} of {pagination.total} matching leads. Narrow the filters, or use the table view to page through all of them.
+            </p>
+          )}
+          <KanbanBoard leads={leads} stages={stages} isLoading={isLoading} />
+        </>
+      ) : (
+        <LeadTable
+          leads={leads}
+          isLoading={isLoading}
+          pagination={pagination}
+          onPageChange={(page) => handleFiltersChange({ page })}
+        />
+      )}
 
       {/* Create Lead Modal */}
       <Modal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} title="Add New Lead">

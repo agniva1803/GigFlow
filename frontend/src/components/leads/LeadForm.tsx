@@ -7,18 +7,12 @@ import type { Lead, CreateLeadData, LeadStatus, LeadSource } from '../../types';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
+import { useStages } from '../../hooks/useStages';
 
 interface LeadFormProps {
   lead?: Lead;
   onSuccess: () => void;
 }
-
-const STATUS_OPTIONS = [
-  { value: 'New', label: 'New' },
-  { value: 'Contacted', label: 'Contacted' },
-  { value: 'Qualified', label: 'Qualified' },
-  { value: 'Lost', label: 'Lost' },
-];
 
 const SOURCE_OPTIONS = [
   { value: 'Website', label: 'Website' },
@@ -35,11 +29,15 @@ interface FormErrors {
 export const LeadForm = ({ lead, onSuccess }: LeadFormProps) => {
   const queryClient = useQueryClient();
   const isEditing = !!lead;
+  const { stages } = useStages();
+  const statusOptions = stages.map((s) => ({ value: s.key, label: s.label }));
+  // A lead can sit in a stage that was configured away; keep it selectable so editing other fields never changes the stage by accident.
+  if (lead && !statusOptions.some((o) => o.value === lead.status)) statusOptions.push({ value: lead.status, label: lead.status });
 
   const [form, setForm] = useState<CreateLeadData>({
     name: lead?.name ?? '',
     email: lead?.email ?? '',
-    status: lead?.status ?? 'New',
+    status: lead?.status ?? '',
     source: lead?.source ?? '' as LeadSource,
     notes: lead?.notes ?? '',
   });
@@ -92,10 +90,13 @@ export const LeadForm = ({ lead, onSuccess }: LeadFormProps) => {
     e.preventDefault();
     if (!validate()) return;
 
+    // An untouched status on a new lead is omitted so the server applies the first open stage.
+    const { status, ...rest } = form;
+    const payload = status ? form : rest;
     if (isEditing && lead) {
-      updateMutation.mutate({ id: lead._id, data: form });
+      updateMutation.mutate({ id: lead._id, data: payload });
     } else {
-      createMutation.mutate(form);
+      createMutation.mutate(payload as CreateLeadData);
     }
   };
 
@@ -125,7 +126,8 @@ export const LeadForm = ({ lead, onSuccess }: LeadFormProps) => {
           label="Status"
           value={form.status}
           onChange={(e) => setForm({ ...form, status: e.target.value as LeadStatus })}
-          options={STATUS_OPTIONS}
+          options={statusOptions}
+          placeholder={isEditing ? undefined : 'Default stage'}
         />
         <Select
           label="Source"

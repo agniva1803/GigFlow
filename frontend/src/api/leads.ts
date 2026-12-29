@@ -55,6 +55,11 @@ export const leadsApi = {
     return response.data;
   },
 
+  listTrash: async () => {
+    const response = await api.get<ApiResponse<Lead[]>>('/leads/trash', { params: { limit: 100 } });
+    return response.data;
+  },
+
   getStats: async () => {
     const response = await api.get<ApiResponse<LeadStats>>('/leads/stats');
     return response.data;

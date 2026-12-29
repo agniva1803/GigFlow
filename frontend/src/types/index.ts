@@ -1,4 +1,5 @@
-export type LeadStatus = 'New' | 'Contacted' | 'Qualified' | 'Lost';
+/** A stage key. Stages are configurable (see Stage), so this is a string, not a union. */
+export type LeadStatus = string;
 export type LeadSource = 'Website' | 'Instagram' | 'Referral';
 export type UserRole = 'admin' | 'sales';
 
@@ -18,6 +19,8 @@ export interface Lead {
   notes?: string;
   createdBy: { _id: string; name: string; email: string } | string;
   assignedTo?: { _id: string; name: string; email: string } | string | null;
+  /** When the lead entered its current stage; absent on leads that predate the stage clock. */
+  stageEnteredAt?: string;
   /** Set while the lead is in the trash (soft delete). */
   deletedAt?: string | null;
   createdAt: string;
@@ -57,7 +60,7 @@ export interface LeadFilters {
 
 export interface LeadStats {
   total: number;
-  byStatus: Record<LeadStatus, number>;
+  byStatus: Record<string, number>;
   bySource: Record<LeadSource, number>;
 }
 
@@ -71,7 +74,7 @@ export interface CreateLeadData {
 
 export type UpdateLeadData = Partial<CreateLeadData>;
 
-export type ActivityAction = 'created' | 'status_changed' | 'assigned' | 'updated' | 'deleted' | 'restored' | 'note_added';
+export type ActivityAction = 'created' | 'status_changed' | 'assigned' | 'updated' | 'deleted' | 'restored' | 'note_added' | 'task_added' | 'task_completed';
 
 export interface Activity {
   _id: string;
@@ -104,4 +107,89 @@ export interface BulkImportResult {
   createdCount: number;
   errorCount: number;
   errors: BulkImportResultError[];
+}
+
+export type StageColor = 'slate' | 'blue' | 'amber' | 'green' | 'purple' | 'red' | 'teal' | 'pink';
+export type StageKind = 'open' | 'won' | 'lost';
+
+export interface Stage {
+  _id: string;
+  key: string;
+  label: string;
+  order: number;
+  color: StageColor;
+  kind: StageKind;
+}
+
+export interface TaskLeadRef {
+  _id: string;
+  name: string;
+  status: string;
+  deletedAt?: string | null;
+}
+
+export interface UserRef {
+  _id: string;
+  name: string;
+  email?: string;
+}
+
+export interface Task {
+  _id: string;
+  lead: TaskLeadRef | string;
+  title: string;
+  notes?: string;
+  dueAt: string;
+  assignedTo: UserRef | string;
+  createdBy: UserRef | string;
+  completedAt?: string | null;
+  createdAt: string;
+}
+
+export type TaskState = 'open' | 'overdue' | 'today' | 'done' | 'all';
+
+export interface TaskSummary {
+  open: number;
+  overdue: number;
+  dueToday: number;
+}
+
+export interface FunnelRow {
+  key: string;
+  label: string;
+  kind: StageKind;
+  color: StageColor;
+  count: number;
+  avgDaysInStage: number | null;
+}
+
+export interface AnalyticsOverview {
+  total: number;
+  funnel: FunnelRow[];
+  conversion: { won: number; lost: number; open: number; winRate: number | null; wonShare: number | null };
+  bySource: { source: string; total: number; won: number; lost: number; winRate: number | null }[];
+  ageing: {
+    buckets: { label: string; count: number }[];
+    stale: { _id: string; name: string; status: string; daysInStage: number }[];
+  };
+  truncated: boolean;
+  generatedAt: string;
+}
+
+export interface TeamRow {
+  userId: string;
+  name: string;
+  role: UserRole;
+  leads: number;
+  open: number;
+  won: number;
+  lost: number;
+  winRate: number | null;
+  overdueTasks: number;
+}
+
+export interface TeamAnalytics {
+  team: TeamRow[];
+  truncated: boolean;
+  generatedAt: string;
 }

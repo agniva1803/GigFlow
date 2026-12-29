@@ -1,4 +1,6 @@
 import type { LeadStatus, LeadSource } from '../../types';
+import { useStages } from '../../hooks/useStages';
+import { STAGE_STYLES } from '../../lib/stageStyle';
 
 interface StatusBadgeProps {
   status: LeadStatus;
@@ -8,13 +10,6 @@ interface SourceBadgeProps {
   source: LeadSource;
 }
 
-const statusConfig: Record<LeadStatus, { label: string; className: string }> = {
-  New: { label: 'New', className: 'badge-new' },
-  Contacted: { label: 'Contacted', className: 'badge-contacted' },
-  Qualified: { label: 'Qualified', className: 'badge-qualified' },
-  Lost: { label: 'Lost', className: 'badge-lost' },
-};
-
 const sourceConfig: Record<LeadSource, { label: string; className: string }> = {
   Website: { label: 'Website', className: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300' },
   Instagram: { label: 'Instagram', className: 'bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300' },
@@ -22,17 +17,18 @@ const sourceConfig: Record<LeadSource, { label: string; className: string }> = {
 };
 
 export const StatusBadge = ({ status }: StatusBadgeProps) => {
-  const config = statusConfig[status];
+  const { stageOf } = useStages();
+  const stage = stageOf(status);
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${config.className}`}>
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${STAGE_STYLES[stage.color].badge}`}>
       <span className="w-1.5 h-1.5 rounded-full bg-current mr-1.5 opacity-70" />
-      {config.label}
+      {stage.label}
     </span>
   );
 };
 
 export const SourceBadge = ({ source }: SourceBadgeProps) => {
-  const config = sourceConfig[source];
+  const config = sourceConfig[source] ?? { label: source, className: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' };
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${config.className}`}>
       {config.label}

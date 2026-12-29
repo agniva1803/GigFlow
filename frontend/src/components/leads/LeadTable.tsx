@@ -12,6 +12,7 @@ import { LeadForm } from './LeadForm';
 import { showLeadDeletedToast } from './UndoDeleteToast';
 import { SkeletonRow } from '../ui/Skeleton';
 import { useAuthStore } from '../../store/authStore';
+import { canEditLead, canDeleteLead } from '../../lib/leadAccess';
 
 interface LeadTableProps {
   leads: Lead[];
@@ -43,12 +44,7 @@ export const LeadTable = ({ leads, isLoading, pagination, onPageChange }: LeadTa
     },
   });
 
-  const canModifyLead = (lead: Lead) => {
-    if (user?.role === 'admin') return true;
-    const createdById =
-      typeof lead.createdBy === 'object' ? lead.createdBy._id : lead.createdBy;
-    return createdById === user?.id;
-  };
+  const canModifyLead = (lead: Lead) => canEditLead(user, lead);
 
   const formatDate = (dateStr: string) =>
     new Date(dateStr).toLocaleDateString('en-IN', {
@@ -109,12 +105,12 @@ export const LeadTable = ({ leads, isLoading, pagination, onPageChange }: LeadTa
                     <td className="px-4 py-3">
                       {canModifyLead(lead) ? (
                         <div className="flex items-center gap-1">
-                          <button onClick={() => setEditingLead(lead)} className="p-1.5 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/20 hover:text-brand-600 transition-colors" style={{ color: 'var(--text-muted)' }} title="Edit lead">
+                          <button onClick={() => setEditingLead(lead)} className="p-1.5 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/20 hover:text-brand-600 transition-colors" style={{ color: 'var(--text-muted)' }} title="Edit lead" aria-label="Edit lead">
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
-                          <button onClick={() => setDeletingId(lead._id)} className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-500 transition-colors" style={{ color: 'var(--text-muted)' }} title="Delete lead">
+                          {canDeleteLead(user, lead) && (<button onClick={() => setDeletingId(lead._id)} className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-500 transition-colors" style={{ color: 'var(--text-muted)' }} title="Delete lead" aria-label="Delete lead">
                             <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          </button>)}
                         </div>
                       ) : (
                         <span className="text-xs" style={{ color: 'var(--text-muted)' }}>-</span>
