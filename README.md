@@ -584,6 +584,16 @@ history entries backdated over four months, so the dashboard, board, scores and 
 - It adapts to a customised pipeline (it uses your open, won and lost stages) and refuses, writing
   nothing, if the pipeline has no won or lost stage.
 
+### Sample data button (no command line needed)
+
+Set `ENABLE_SAMPLE_DATA=true` on the API and every signed-in user without any leads sees **"Load sample
+data"** on the dashboard. One click adds the same 48-lead example pipeline (follow-ups, stage history, scores,
+two leads in the trash) to **their own account only**; "Remove sample data" deletes exactly those leads and
+whatever hangs off them, and never touches the user's own leads. It is **off by default**, so a deployment
+holding real client data never shows it. Sample leads are recognised by a reserved address domain
+(`@sample.gigflow.example`) plus their owner. API: `GET/POST/DELETE /api/sample-data` (see the table).
+Use it on a demo deployment (a separate service and database), not on the one real data lives in.
+
 ## Running tests
 
 ```bash
@@ -686,6 +696,9 @@ other request just works.
 
 | Method | Endpoint | Auth | Role | Notes |
 |---|---|---|---|---|
+| GET | `/api/sample-data` | ✅ | any | `{ enabled, loaded }`: is the feature on, and how many sample leads do I have |
+| POST | `/api/sample-data` | ✅ | any | Load the example pipeline into my account (409 if already loaded, 404 if the feature is off). Limited to 10 per hour |
+| DELETE | `/api/sample-data` | ✅ | any | Remove my sample data and only that |
 | GET | `/api/users` | ✅ | any | People you may assign leads to (`_id`, `name`, `email`, `role`; never a hash). Admin → everyone; sales → only yourself |
 | GET | `/api/leads` | ✅ | any | Visible leads. `page`, `limit` (≤100), `status`, `source`, `search` (≤100), `sort` — invalid values are a 400 |
 | POST | `/api/leads` | ✅ | any | `assignedTo`: admin → any user; sales → self only |

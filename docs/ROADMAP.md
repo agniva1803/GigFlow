@@ -35,6 +35,7 @@ Constraint from the brief: keep the stack (React/TS/Vite/Tailwind/Zustand/TanSta
 | **M6.7** | Accessibility pass (brief §12): axe scan of 11 screens x 5 widths x 2 themes, contrast, labels, landmarks, phone drawer, tests. See [ACCESSIBILITY.md](ACCESSIBILITY.md) | Merged. No real screen-reader or touch-device testing |
 | **M6.8** | Client-readiness write-up and live-site header checks in `scripts/smoke.sh`. See [CLIENT_READINESS.md](CLIENT_READINESS.md) | Merged |
 | **M6.9** | HttpOnly-cookie sessions (opt-in): cookie set on login/register, `POST /api/auth/logout`, CSRF origin check, `VITE_AUTH_MODE=cookie`. Bearer tokens still work | This branch. **Off in production until the Vercel rewrite is added.** Not tested against real Vercel/Render |
+| **M6.10** | Sample data button: `GET/POST/DELETE /api/sample-data`, "Load sample data" on the dashboard, off unless `ENABLE_SAMPLE_DATA=true` | This branch. Per-user example pipeline; the multi-user seed (`seed:demo`) remains for team/admin views |
 
 ## M2 notes — decisions and known limits
 

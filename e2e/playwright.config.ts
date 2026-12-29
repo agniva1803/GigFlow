@@ -49,6 +49,7 @@ export default defineConfig({
         RATE_LIMIT_API_MAX: '100000',
         AI_RATE_LIMIT_MAX: '10000',
         E2E_AI: process.env.E2E_AI ?? 'on',
+        ENABLE_SAMPLE_DATA: 'true',
       },
     },
     {
