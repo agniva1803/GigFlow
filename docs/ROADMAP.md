@@ -26,6 +26,7 @@ Constraint from the brief: keep the stack (React/TS/Vite/Tailwind/Zustand/TanSta
 | **M4** | Deterministic, explainable lead scoring (score card, dashboard "Top opportunities", API, two read-only Copilot tools) + AI eval harness | Done. The score is an **unvalidated heuristic**, and the evals have **never been run against a real model** — see "M4 notes" |
 | **M5** | Committed Playwright suite in CI, tracing decision, deployment guide and smoke script | Done and merged. The deployment guide was used for a real Render deploy; see "M5 notes" |
 | **M5.1** | A Copilot that needs no API key (built-in rule-based assistant), and a "Can't reach the server" message on sign-in | In the repo, **not yet deployed** — see "M5.1 notes" |
+| **M6.1** | Assignee picker (client-readiness brief, phase 1): `GET /api/users`, "Assigned to" on lead create/edit, Assignee column in the table | In the repo, **not yet deployed**. Sales users can only assign to themselves (the existing rule), so their list is just them |
 
 ## M2 notes — decisions and known limits
 

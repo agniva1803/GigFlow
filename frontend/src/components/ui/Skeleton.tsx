@@ -1,6 +1,6 @@
 export const SkeletonRow = () => (
   <tr className="border-b" style={{ borderColor: 'var(--border)' }}>
-    {Array.from({ length: 6 }).map((_, i) => (
+    {Array.from({ length: 7 }).map((_, i) => (
       <td key={i} className="px-4 py-3">
         <div className="skeleton h-4 w-full" style={{ opacity: 0.6 }} />
       </td>

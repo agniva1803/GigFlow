@@ -645,6 +645,7 @@ other request just works.
 
 | Method | Endpoint | Auth | Role | Notes |
 |---|---|---|---|---|
+| GET | `/api/users` | ✅ | any | People you may assign leads to (`_id`, `name`, `email`, `role`; never a hash). Admin → everyone; sales → only yourself |
 | GET | `/api/leads` | ✅ | any | Visible leads. `page`, `limit` (≤100), `status`, `source`, `search` (≤100), `sort` — invalid values are a 400 |
 | POST | `/api/leads` | ✅ | any | `assignedTo`: admin → any user; sales → self only |
 | GET | `/api/leads/:id` | ✅ | creator / assignee / admin | |

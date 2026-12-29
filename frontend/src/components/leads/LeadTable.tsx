@@ -60,7 +60,7 @@ export const LeadTable = ({ leads, isLoading, pagination, onPageChange }: LeadTa
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-tertiary)' }}>
-                {['Name', 'Email', 'Status', 'Source', 'Created', 'Actions'].map((h) => (
+                {['Name', 'Email', 'Status', 'Source', 'Assignee', 'Created', 'Actions'].map((h) => (
                   <th
                     key={h}
                     className="text-left px-4 py-3 font-semibold text-xs uppercase tracking-wider"
@@ -77,7 +77,7 @@ export const LeadTable = ({ leads, isLoading, pagination, onPageChange }: LeadTa
                 : leads.length === 0
                 ? (
                   <tr>
-                    <td colSpan={6} className="text-center py-16">
+                    <td colSpan={7} className="text-center py-16">
                       <div className="flex flex-col items-center gap-3">
                         <div className="w-12 h-12 rounded-2xl flex items-center justify-center" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
                           <Inbox className="w-6 h-6" style={{ color: 'var(--text-muted)' }} />
@@ -101,6 +101,9 @@ export const LeadTable = ({ leads, isLoading, pagination, onPageChange }: LeadTa
                     <td className="px-4 py-3" style={{ color: 'var(--text-secondary)' }}>{lead.email}</td>
                     <td className="px-4 py-3"><StatusBadge status={lead.status} /></td>
                     <td className="px-4 py-3"><SourceBadge source={lead.source} /></td>
+                    <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }} data-testid="lead-assignee">
+                      {lead.assignedTo && typeof lead.assignedTo === 'object' ? lead.assignedTo.name : <span style={{ color: 'var(--text-muted)' }}>Unassigned</span>}
+                    </td>
                     <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-muted)' }}>{formatDate(lead.createdAt)}</td>
                     <td className="px-4 py-3">
                       {canModifyLead(lead) ? (

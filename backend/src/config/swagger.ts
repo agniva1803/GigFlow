@@ -219,6 +219,18 @@ const definition = {
         },
       },
     },
+    '/users': {
+      get: {
+        tags: ['Users'],
+        summary: 'List users the caller may assign leads to',
+        description:
+          'Powers the assignee picker. An admin gets every user; a sales user gets only themselves, matching the rule that sales users may assign leads only to themselves. Returns `_id`, `name`, `email` and `role` only (never a password hash), capped at 200. Role is re-read from the database on every request.',
+        responses: {
+          '200': { description: 'Eligible assignees, sorted by name' },
+          '401': { description: 'Missing or invalid token' },
+        },
+      },
+    },
     '/stages': {
       get: {
         tags: ['Stages'],
