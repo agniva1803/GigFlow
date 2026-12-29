@@ -6,6 +6,7 @@ import {
   ListChecks,
   Trash2,
   SlidersHorizontal,
+  Sparkles,
   LogOut,
   Sun,
   Moon,
@@ -21,6 +22,7 @@ const navItems = [
   { icon: LayoutDashboard, label: 'Dashboard', path: '/', adminOnly: false },
   { icon: Users, label: 'Leads', path: '/leads', adminOnly: false },
   { icon: ListChecks, label: 'Follow-ups', path: '/tasks', adminOnly: false },
+  { icon: Sparkles, label: 'AI Copilot', path: '/copilot', adminOnly: false },
   { icon: Trash2, label: 'Trash', path: '/trash', adminOnly: false },
   { icon: SlidersHorizontal, label: 'Pipeline settings', path: '/settings/pipeline', adminOnly: true },
 ];

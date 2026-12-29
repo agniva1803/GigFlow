@@ -193,3 +193,56 @@ export interface TeamAnalytics {
   truncated: boolean;
   generatedAt: string;
 }
+
+// ── AI Copilot ──────────────────────────────────────────────
+export interface AiStatus {
+  enabled: boolean;
+  model: string | null;
+  dailyTokenLimit: number;
+  tokensUsedToday: number;
+}
+
+export interface AiTraceEntry {
+  tool: string;
+  ok: boolean;
+  ms: number;
+}
+
+export interface AiEmailDraft {
+  leadId: string;
+  to: string;
+  subject: string;
+  body: string;
+  sent: false;
+}
+
+export interface AiProposal {
+  id: string;
+  tool: string;
+  summary: string;
+  expiresAt: string;
+}
+
+export type AiOutcome = 'ok' | 'max_steps' | 'timeout' | 'error' | 'max_tokens';
+
+export interface AiChatResult {
+  answer: string;
+  outcome: AiOutcome;
+  trace: AiTraceEntry[];
+  drafts: AiEmailDraft[];
+  pendingActions: AiProposal[];
+  usage: { inputTokens: number; outputTokens: number; costUsd?: number };
+}
+
+export interface AiPendingAction {
+  _id: string;
+  tool: string;
+  summary: string;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface AiHistoryTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
