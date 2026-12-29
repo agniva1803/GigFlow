@@ -33,7 +33,8 @@ Constraint from the brief: keep the stack (React/TS/Vite/Tailwind/Zustand/TanSta
 | **M6.5** | Follow-ups clarity (brief §7): Overdue / Today / Upcoming never overlap, Done is newest first, honest errors, no email or push promised | Merged. Backend changed: `state=upcoming` |
 | **M6.6** | Security review (brief §11): browser security headers (CSP etc.), encoded mail link, token-storage analysis. See [SECURITY.md](SECURITY.md) | Merged. HttpOnly-cookie migration **not done** (open question 1) |
 | **M6.7** | Accessibility pass (brief §12): axe scan of 11 screens x 5 widths x 2 themes, contrast, labels, landmarks, phone drawer, tests. See [ACCESSIBILITY.md](ACCESSIBILITY.md) | Merged. No real screen-reader or touch-device testing |
-| **M6.8** | Client-readiness write-up and live-site header checks in `scripts/smoke.sh`. See [CLIENT_READINESS.md](CLIENT_READINESS.md) | This branch |
+| **M6.8** | Client-readiness write-up and live-site header checks in `scripts/smoke.sh`. See [CLIENT_READINESS.md](CLIENT_READINESS.md) | Merged |
+| **M6.9** | HttpOnly-cookie sessions (opt-in): cookie set on login/register, `POST /api/auth/logout`, CSRF origin check, `VITE_AUTH_MODE=cookie`. Bearer tokens still work | This branch. **Off in production until the Vercel rewrite is added.** Not tested against real Vercel/Render |
 
 ## M2 notes — decisions and known limits
 
@@ -109,6 +110,6 @@ Constraint from the brief: keep the stack (React/TS/Vite/Tailwind/Zustand/TanSta
 
 ## Open questions (they change what gets built)
 
-1. **JWT storage** — move to an HttpOnly cookie via a same-origin Vercel `/api` rewrite? (Recommended; changes auth + deployment.)
+1. **JWT storage** — the HttpOnly-cookie mode is built (M6.9) but off. Decide when to switch it on (needs the Vercel rewrite; see SECURITY.md).
 2. **Anthropic API key and monthly budget** for M3. Until then everything is built and tested against a scripted fake model. With a key, set it on Render only (never in the repo), run a few real conversations, and tell me what breaks.
 3. **Registration** — keep it open (anyone becomes a `sales` user) or switch to invite-only? Matters for a client-facing deployment.

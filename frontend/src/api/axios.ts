@@ -1,19 +1,24 @@
 import axios from 'axios';
+import { COOKIE_MODE } from '../lib/authMode';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
+  // Cookie mode: let the browser attach the HttpOnly session cookie. Token mode does not need it.
+  withCredentials: COOKIE_MODE,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Request interceptor — attach token
+// Request interceptor: token mode attaches the bearer token. In cookie mode there is no token in script reach.
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  if (!COOKIE_MODE) {
+    const token = localStorage.getItem('token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
   }
   return config;
 });

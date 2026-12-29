@@ -42,6 +42,8 @@ export const createApp = (cfg: AppConfig = getConfig(), deps: AppDeps = {}): Exp
       origin: (origin, callback) => callback(null, !origin || cfg.corsOrigins.includes(origin)),
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization'],
+      // Lets a browser on an allow-listed origin send the HttpOnly session cookie. The origin is still an exact match, never '*'.
+      credentials: true,
     })
   );
   app.use(express.json({ limit: '1mb' }));

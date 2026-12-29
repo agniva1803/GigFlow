@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { register, login, getMe } from '../controllers/auth.controller';
+import { register, login, logout, getMe } from '../controllers/auth.controller';
 import { authenticate } from '../middleware/auth';
 import { registerValidator, loginValidator } from '../validators/auth.validator';
 import { validate } from '../middleware/validate';
@@ -10,6 +10,7 @@ export const createAuthRouter = ({ authLimiter }: Pick<RateLimiters, 'authLimite
 
   router.post('/register', authLimiter, registerValidator, validate, register);
   router.post('/login', authLimiter, loginValidator, validate, login);
+  router.post('/logout', logout);
   router.get('/me', authenticate, getMe);
 
   return router;
