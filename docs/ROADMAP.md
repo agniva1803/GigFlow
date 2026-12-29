@@ -21,10 +21,24 @@ Constraint from the brief: keep the stack (React/TS/Vite/Tailwind/Zustand/TanSta
 | | Scope | Status |
 |---|---|---|
 | **M1** | Reactivation + security (this branch) | Done — see [AUDIT.md](AUDIT.md) |
-| M2 | CRM pipeline: Kanban + drag-and-drop, configurable stages, follow-up tasks/reminders, lead ageing, funnel/conversion/team analytics, trash UI, assignee picker, accessible modals, UI polish | Not started |
+| **M2** | CRM pipeline: Kanban + drag-and-drop, configurable stages, follow-up tasks/reminders, lead ageing, funnel/conversion/team analytics, trash UI, accessible modals, mobile layout | Done, except the **assignee picker** (needs a `GET /api/users` endpoint that does not exist yet) — see "M2 notes" below |
 | M3 | AI Copilot (Anthropic TS SDK, server-side key): 7 tools, permission-scoped, approval for writes, prompt-injection defence, bounded loop, timeouts, token/cost logging | Not started |
 | M4 | Deterministic, explainable lead scoring + insights; AI evals | Not started |
 | M5 | Playwright, tracing (Langfuse only if justified), docs, deployment | Not started |
+
+## M2 notes — decisions and known limits
+
+- **D10 Stages are data.** A `Stage` collection (key immutable, kind open/won/lost) replaces the hard-coded status enum. `Lead.status` is a stage key, validated server-side on every write.
+- **D11 Stage clock.** `Lead.stageEnteredAt` restarts only when the status actually changes; older leads fall back to `createdAt`.
+- **D12 Tasks inherit lead permissions.** A task is visible only if its lead is visible to you; a trashed lead's tasks are paused (409 on write, hidden from others).
+- **D13 "Today" is the client's.** The server cannot know a person's time zone, so the UI sends its own local-day bounds.
+- **Limits, stated plainly**
+  - Reminders are **in-app only**. No email/push scheduler (BullMQ/Redis) was added.
+  - Analytics are **current-state**, not a cohort funnel, and are capped at 20,000 leads per request.
+  - The board has **no ordering inside a column** and loads at most 100 leads (the API page ceiling); the UI says so when more match.
+  - There is **no assignee picker** in the UI yet; assignment works through the API.
+  - Tasks list scans at most 500 candidate tasks per request before visibility filtering.
+- **Lesson recorded:** production turns on Mongoose `sanitizeFilter`, which wraps any operator object in `$eq`. M2's first backend pass used raw `$in/$ne/$lt` and passed its tests, because the test setup did not enable the option; the endpoints returned 400 on the real server. Found by running the app, fixed with `trusted()`, and the test setup now imports `config/database` so tests run with production's Mongoose options.
 
 ## Open questions (they change what gets built)
 

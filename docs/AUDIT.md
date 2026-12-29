@@ -73,8 +73,8 @@ Consequence: `engines.node` is now `>=20.19.0` (Mongoose 9, nodemailer 10).
 
 | | Baseline | Now |
 |---|---|---|
-| Backend suites / tests | 2 / 28 | 8 / 176 (all passing against FerretDB 1.24 locally; CI uses real MongoDB 7 — see section 7) |
-| Frontend tests | none | none (Playwright is Milestone 5) |
+| Backend suites / tests | 2 / 28 | 12 / 277 after Milestone 2 (M1 ended at 8 / 176). All passing against FerretDB 1.24 locally, with production's Mongoose options (`sanitizeFilter`); CI uses real MongoDB 7 — see section 7 |
+| Frontend tests | none | none checked in. M2's UI was exercised by an ad-hoc Playwright script (16 checks, not committed); a committed Playwright suite is Milestone 5 |
 
 Added: config validation, CORS, JWT hardening, policy matrix, assignment, assignee permissions, soft delete/restore/trash, audit-history retention, notification rules, injection (regex, operators, CSV, email), error handling, rate limits, seed guard.
 
@@ -82,7 +82,17 @@ Added: config validation, CORS, JWT hardening, policy matrix, assignment, assign
 
 For 27 distinct fixes I temporarily reverted the fix in the source, ran the relevant suite, and restored it. **All 27 made at least one test fail.** (A first variant of the "deleted user's token" mutation did not compile; a compiling variant was caught.) One mutation I did *not* count as a gap: removing the `:id` ObjectId validator still yields a 400, because the error handler also maps Mongoose `CastError` to 400 — that is deliberate defence in depth.
 
+## 6b. Milestone 2 verification
+
+- Backend: 12 suites / 277 tests green (stages 37, tasks + analytics 61, docs-vs-routes 3). 20 mutation checks on M2 (stage admin gate, in-use delete, unknown stage, stage clock ×2, task assignment ×2, task list visibility, `scope=all`, `canManage`, task-existence leak, trashed-lead task, far-future date, task audit, team admin gate, ageing fallback, win-rate null, overview scoping, team attribution, overdue-on-trashed) were all caught.
+- **A real bug was found only by running the app**, not by the tests: server-built `$in/$ne/$lt` filters failed under production's `sanitizeFilter` (list tasks, task summary, stage edit/delete, team analytics → HTTP 400). The tests were green because the test setup did not enable the option. Fixed with `trusted()`; the setup now mirrors production (15 tests turned red first, then green).
+- Frontend: `tsc -b`, `eslint`, `vite build` clean; `npm audit --omit=dev` → 0 vulnerabilities (after adding `@dnd-kit/core`).
+- End-to-end (headless Chromium against the real compiled backend + Vite dev server, FerretDB, seeded demo data): 16/16 checks — mouse drag between columns persisted; dropdown move; follow-up create/complete; overdue and today tabs; stage add/reorder; in-use stage delete refused with a message; no horizontal page scroll at 390 px; dark mode rendered. The one browser console error was the expected 409. Screenshots in `docs/images` come from this run.
+
 ## 7. Not verified — read this before trusting the rest
+
+- **Real touch dragging was not tested.** The 390 px run checked layout only; the drag itself was driven with a mouse. The touch sensor (press-and-hold) and the per-card "move to stage" dropdown are the intended phone paths. Try it on a real phone.
+- **Screen-reader behaviour was not tested** (roles/labels/focus trap were added; no assistive technology was used).
 
 - **Docker images were never built**: this environment has the Docker CLI but no daemon. What *was* run: `docker compose config` (syntax, required-variable errors, no published Mongo port), and a manual simulation of the backend Dockerfile stages (`npm ci` + build, then `npm ci --omit=dev`). Build the images yourself with `docker compose up --build` before relying on them.
 - **GitHub Actions was not run.** CI config was changed only to Node 22. The first run on GitHub is the real test.

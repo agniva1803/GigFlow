@@ -43,7 +43,8 @@ const definition = {
           _id: { type: 'string' },
           name: { type: 'string', example: 'Priya Sharma' },
           email: { type: 'string', example: 'priya@example.com' },
-          status: { type: 'string', enum: ['New', 'Contacted', 'Qualified', 'Lost'] },
+          status: { type: 'string', description: 'Key of a configured pipeline stage (see /stages). Defaults to the first open stage.' },
+          stageEnteredAt: { type: 'string', format: 'date-time', description: 'When the lead entered its current stage; drives ageing.' },
           source: { type: 'string', enum: ['Website', 'Instagram', 'Referral'] },
           notes: { type: 'string' },
           createdBy: { type: 'string' },
@@ -61,10 +62,35 @@ const definition = {
           actor: { type: 'string' },
           action: {
             type: 'string',
-            enum: ['created', 'status_changed', 'assigned', 'updated', 'deleted', 'restored', 'note_added'],
+            enum: ['created', 'status_changed', 'assigned', 'updated', 'deleted', 'restored', 'note_added', 'task_added', 'task_completed'],
           },
           message: { type: 'string', example: 'Status changed from "New" to "Contacted"' },
           createdAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      Stage: {
+        type: 'object',
+        properties: {
+          _id: { type: 'string' },
+          key: { type: 'string', description: 'Immutable identifier stored in Lead.status.' },
+          label: { type: 'string', maxLength: 30 },
+          order: { type: 'integer' },
+          color: { type: 'string', enum: ['slate', 'blue', 'amber', 'green', 'purple', 'red', 'teal', 'pink'] },
+          kind: { type: 'string', enum: ['open', 'won', 'lost'], description: 'won/lost stages are closed outcomes and feed win-rate.' },
+        },
+      },
+      Task: {
+        type: 'object',
+        description: 'A follow-up reminder on a lead. Reminders are in-app only (not emailed).',
+        properties: {
+          _id: { type: 'string' },
+          lead: { type: 'string' },
+          title: { type: 'string', maxLength: 200 },
+          notes: { type: 'string', maxLength: 500 },
+          dueAt: { type: 'string', format: 'date-time' },
+          assignedTo: { type: 'string' },
+          createdBy: { type: 'string' },
+          completedAt: { type: 'string', format: 'date-time', nullable: true },
         },
       },
       ApiError: {
@@ -191,6 +217,103 @@ const definition = {
           '409': { description: 'Already in trash' },
         },
       },
+    },
+    '/stages': {
+      get: {
+        tags: ['Stages'],
+        summary: 'List pipeline stages in order',
+        description: 'Any signed-in user. Creates the default stages (New, Contacted, Qualified, Won, Lost) on first use.',
+        responses: { '200': { description: 'Ordered stages' } },
+      },
+      post: {
+        tags: ['Stages'],
+        summary: 'Create a stage (admin)',
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['label'], properties: { label: { type: 'string' }, color: { type: 'string' }, kind: { type: 'string', enum: ['open', 'won', 'lost'] } } } } } },
+        responses: { '201': { description: 'Stage created' }, '403': { description: 'Admin only' }, '409': { description: 'Duplicate name or 12-stage limit' } },
+      },
+    },
+    '/stages/order': {
+      put: {
+        tags: ['Stages'],
+        summary: 'Reorder stages (admin)',
+        description: 'Body `{ keys: [...] }` must list every existing stage key exactly once.',
+        responses: { '200': { description: 'Reordered stages' }, '400': { description: 'Not a full permutation' } },
+      },
+    },
+    '/stages/{id}': {
+      put: {
+        tags: ['Stages'],
+        summary: 'Edit a stage label, colour or kind (admin)',
+        description: 'The key is immutable. The pipeline must keep at least one open stage.',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Stage updated' }, '409': { description: 'Name clash, or would remove the last open stage' } },
+      },
+      delete: {
+        tags: ['Stages'],
+        summary: 'Delete a stage (admin)',
+        description: 'Refused with 409 while any lead (including trashed ones) is in the stage, or if it is the last open stage.',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Stage deleted' }, '409': { description: 'Stage in use' } },
+      },
+    },
+    '/leads/{id}/tasks': {
+      get: {
+        tags: ['Tasks'],
+        summary: "List a lead's follow-ups",
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Follow-ups, open first' }, '404': { description: 'Lead not visible to you' } },
+      },
+      post: {
+        tags: ['Tasks'],
+        summary: 'Add a follow-up to a lead',
+        description: 'Requires edit rights on a live lead. Sales users can only assign to themselves; admins can assign to anyone who can see the lead.',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['title', 'dueAt'], properties: { title: { type: 'string' }, dueAt: { type: 'string', format: 'date-time' }, notes: { type: 'string' }, assignedTo: { type: 'string' } } } } } },
+        responses: { '201': { description: 'Follow-up created' }, '409': { description: 'Lead is in the trash' } },
+      },
+    },
+    '/tasks': {
+      get: {
+        tags: ['Tasks'],
+        summary: 'List follow-ups',
+        description: 'state: open | overdue | today | done | all. `today` needs dayStart and dayEnd (the client supplies its own local-day bounds). scope=all is admin-only. Tasks on leads you cannot see are never returned.',
+        parameters: [
+          { name: 'state', in: 'query', schema: { type: 'string', enum: ['open', 'overdue', 'today', 'done', 'all'] } },
+          { name: 'scope', in: 'query', schema: { type: 'string', enum: ['mine', 'all'] } },
+          { name: 'dayStart', in: 'query', schema: { type: 'string', format: 'date-time' } },
+          { name: 'dayEnd', in: 'query', schema: { type: 'string', format: 'date-time' } },
+        ],
+        responses: { '200': { description: 'Follow-ups' }, '403': { description: 'scope=all as a non-admin' } },
+      },
+    },
+    '/tasks/summary': {
+      get: {
+        tags: ['Tasks'],
+        summary: 'Counts for the sidebar badge: open, overdue, dueToday',
+        parameters: [{ name: 'dayEnd', in: 'query', schema: { type: 'string', format: 'date-time' } }],
+        responses: { '200': { description: 'Counts' } },
+      },
+    },
+    '/tasks/{id}': {
+      put: { tags: ['Tasks'], summary: 'Edit a follow-up', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Updated' } } },
+      delete: { tags: ['Tasks'], summary: 'Delete a follow-up', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Deleted' } } },
+    },
+    '/tasks/{id}/complete': {
+      post: { tags: ['Tasks'], summary: 'Mark a follow-up done', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Completed' } } },
+    },
+    '/tasks/{id}/reopen': {
+      post: { tags: ['Tasks'], summary: 'Reopen a completed follow-up', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'Reopened' } } },
+    },
+    '/analytics/overview': {
+      get: {
+        tags: ['Analytics'],
+        summary: 'Funnel, win rate, source performance and lead ageing',
+        description: 'Computed from the leads you may see. Current-state metrics (where leads are now), not a cohort funnel. Capped at 20,000 leads; `truncated` says so.',
+        responses: { '200': { description: 'Overview' } },
+      },
+    },
+    '/analytics/team': {
+      get: { tags: ['Analytics'], summary: 'Per-person results (admin)', responses: { '200': { description: 'Team rows' }, '403': { description: 'Admin only' } } },
     },
     '/leads/{id}/restore': {
       post: {

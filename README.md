@@ -57,29 +57,47 @@ that fails the build if any of that regresses.
 
 ## Screenshots
 
+Captured from the running app against local demo data (`npm run seed`), headless Chromium.
+
 <table>
 <tr>
 <td width="50%">
 
-**Dashboard** — live stats by status and source
+**Dashboard** — funnel, win rate, ageing, source performance, team table (admin)
 
 <img src="docs/images/dashboard.png" alt="GigFlow dashboard" width="100%"/>
 
 </td>
 <td width="50%">
 
-**Leads** — search, filter, sort, paginate, import, export
+**Pipeline board** — drag a lead between stages (mouse, touch or keyboard)
 
-<img src="docs/images/leads.png" alt="GigFlow leads table" width="100%"/>
+<img src="docs/images/leads.png" alt="GigFlow Kanban board" width="100%"/>
 
 </td>
 </tr>
 <tr>
 <td width="50%">
 
-**Lead detail** — full audit trail per lead
+**Mid-drag** — the card follows the pointer, the target stage highlights
 
-<img src="docs/images/lead-detail.png" alt="GigFlow lead detail with activity timeline" width="100%"/>
+<img src="docs/images/board-drag.png" alt="Dragging a lead card between stages" width="100%"/>
+
+</td>
+<td width="50%">
+
+**Lead detail** — follow-ups, stage clock and full audit trail
+
+<img src="docs/images/lead-detail.png" alt="GigFlow lead detail with follow-ups and activity timeline" width="100%"/>
+
+</td>
+</tr>
+<tr>
+<td width="50%">
+
+**Follow-ups** — Overdue / Today / All open / Done
+
+<img src="docs/images/followups.png" alt="GigFlow follow-ups page" width="100%"/>
 
 </td>
 <td width="50%">
@@ -89,6 +107,16 @@ that fails the build if any of that regresses.
 <img src="docs/images/dashboard-dark.png" alt="GigFlow dashboard in dark mode" width="100%"/>
 
 </td>
+</tr>
+<tr>
+<td width="50%">
+
+**On a phone** — drawer navigation, the board scrolls inside itself
+
+<img src="docs/images/mobile-board.png" alt="GigFlow board on a 390px-wide phone" width="60%"/>
+
+</td>
+<td></td>
 </tr>
 </table>
 
@@ -145,6 +173,37 @@ readable timeline entries instead of one vague "lead updated" line. No-op update
   the same amount of bcrypt work in both cases, so response time does not reveal which
   emails are registered.
 
+### Pipeline: configurable stages and Kanban board
+- Stages live in the database, not in code. An admin adds, renames, recolours, reorders
+  and deletes them under **Pipeline settings**. Each stage is `open`, `won` or `lost`;
+  won/lost feed the win-rate numbers. Defaults: New, Contacted, Qualified, Won, Lost.
+- A stage's `key` is immutable (leads store it). The server refuses to delete a stage
+  any lead — including a trashed one — still uses, and refuses to remove the last open stage.
+- The **Board** view (default) uses `@dnd-kit`: mouse, touch (press-and-hold, so swiping
+  still scrolls) and keyboard drag, plus a "move to stage" dropdown on every card for
+  phones and screen readers. A move updates optimistically and rolls back if the server refuses.
+- Each lead records when it entered its current stage (`stageEnteredAt`), shown on the
+  card ("3d") and on the lead page. Leads that predate this fall back to their creation date.
+
+### Follow-up tasks and reminders
+- A follow-up has a title, due date-time, optional notes and an assignee. Sales users can
+  assign only to themselves; admins to anyone who can see the lead.
+- **Follow-ups** page: Overdue / Today / All open / Done (admins can switch to "Everyone").
+  The sidebar shows an overdue count. Each lead page has its own follow-up list.
+- Tasks inherit lead permissions: you only see a task if you can see its lead, and
+  trashing a lead pauses its follow-ups.
+- **Reminders are in-app only.** Nothing is emailed or pushed; that needs a scheduler
+  (e.g. BullMQ + Redis) which is deliberately not added.
+
+### Analytics
+- Dashboard: total / in progress / won / win rate, **pipeline funnel** with average days
+  in each open stage, **lead ageing** buckets (0–7, 8–14, 15–30, 31+ days) with the five
+  leads waiting longest, **performance by source**, and (admin) a **team table**.
+- All numbers are computed from the leads the caller may see.
+- These are **current-state** metrics ("where are leads now"), not a cohort funnel
+  ("how many ever reached Qualified"). Win rate = won ÷ (won + lost) and shows "—" until
+  something is closed. Capped at 20,000 leads per request (the response says if truncated).
+
 ### Activity audit trail
 - Every create, update, delete and restore writes to an `Activity` collection with the
   actor, the action, and — for updates — the specific field, the before value, and
@@ -199,7 +258,8 @@ readable timeline entries instead of one vague "lead updated" line. No-op update
 
 | Layer | Technology | Why |
 |---|---|---|
-| Frontend | React 18, TypeScript, Vite | Fast dev loop, strict types catch API contract drift |
+| Frontend | React 19, TypeScript, Vite | Fast dev loop, strict types catch API contract drift |
+| Drag and drop | @dnd-kit/core | Pointer, touch and keyboard sensors for the Kanban board |
 | Frontend state | Zustand (auth/theme), TanStack Query (server state) | Query handles caching/invalidation; Zustand avoids context boilerplate for two small global stores |
 | Styling | Tailwind CSS | Utility classes plus CSS custom properties for theming, no runtime CSS-in-JS cost |
 | CSV parsing | papaparse | Correctly handles quoted/escaped CSV — a regex split silently corrupts real-world exports |
@@ -221,15 +281,15 @@ GigFlow/
 ├── .github/workflows/ci.yml        # typecheck + lint + Jest + build, both apps
 ├── backend/
 │   ├── src/
-│   │   ├── __tests__/              # 8 suites: auth, leads, lead-lifecycle, policy, security, injection, config, seedGuard
+│   │   ├── __tests__/              # 12 suites incl. stages, tasks, analytics, swagger (docs vs routes)
 │   │   ├── config/                 # env validation (zod), database connection, swagger spec
-│   │   ├── controllers/            # auth, lead (CRUD, soft delete/restore, stats, bulk import, activity)
+│   │   ├── controllers/            # auth, lead, stage, task, analytics
 │   │   ├── middleware/             # auth (JWT + live user check), rate limiter, validation, error handler
-│   │   ├── models/                 # User, Lead, Activity (Mongoose schemas)
-│   │   ├── policies/               # leadAccess — the single permission module
+│   │   ├── models/                 # User, Lead, Activity, Stage, Task (Mongoose schemas)
+│   │   ├── policies/               # leadAccess, taskAccess — the permission modules
 │   │   ├── routes/                 # Express router factories per resource
 │   │   ├── schemas/                # zod query-string schemas
-│   │   ├── services/               # lead notifications
+│   │   ├── services/               # lead notifications, stages, analytics
 │   │   ├── types/                  # shared TypeScript interfaces
 │   │   ├── utils/                  # JWT, errors, CSV/escaping helpers, activity logger, email, seed CLI + guard
 │   │   └── validators/             # express-validator chains
@@ -241,9 +301,13 @@ GigFlow/
 │   │   ├── components/
 │   │   │   ├── auth/                # ProtectedRoute
 │   │   │   ├── layout/               # Sidebar, Layout
+│   │   │   ├── analytics/            # team table
 │   │   │   ├── leads/                # table, form, filters, activity timeline, bulk import
+│   │   │   ├── pipeline/             # Kanban board (@dnd-kit)
+│   │   │   ├── tasks/                # follow-up item, add form, per-lead list
 │   │   │   └── ui/                    # Button, Input, Select, Badge, Modal, Skeleton
-│   │   ├── pages/                  # Login, Register, Dashboard, Leads, LeadDetail
+│   │   ├── hooks/ lib/             # useStages, useTaskActions; stage colours, dates, UI access mirror
+│   │   ├── pages/                  # Login, Register, Dashboard, Leads, LeadDetail, Tasks, Trash, PipelineSettings
 │   │   └── store/                  # Zustand: auth, theme
 │   ├── public/assets/               # logo-mark.svg, logo-lockup.svg
 │   └── Dockerfile
@@ -390,6 +454,37 @@ other request just works.
 | GET | `/api/leads/stats` | ✅ | any | Scoped to the caller's visible leads |
 | GET | `/api/leads/export/csv` | ✅ | any | Respects active filters; max 5,000 rows |
 
+### Stages
+
+| Method | Endpoint | Role | Notes |
+|---|---|---|---|
+| GET | `/api/stages` | any | Ordered. Creates the defaults on first use |
+| POST | `/api/stages` | admin | `label`, `color`, `kind`; max 12; unique names |
+| PUT | `/api/stages/order` | admin | `{ keys: [...] }` — must list every stage once |
+| PUT | `/api/stages/:id` | admin | label / color / kind; key immutable; keeps ≥ 1 open stage |
+| DELETE | `/api/stages/:id` | admin | 409 while any lead (even trashed) uses it |
+
+### Follow-up tasks
+
+| Method | Endpoint | Role | Notes |
+|---|---|---|---|
+| GET | `/api/leads/:id/tasks` | can view the lead | 404 if the lead is not visible |
+| POST | `/api/leads/:id/tasks` | can edit the lead | 409 if the lead is trashed |
+| GET | `/api/tasks` | any | `state` = open/overdue/today/done/all; `today` needs `dayStart`+`dayEnd`; `scope=all` admin only |
+| GET | `/api/tasks/summary` | any | `{ open, overdue, dueToday }` for the sidebar badge |
+| PUT / DELETE | `/api/tasks/:id` | creator / assignee (lead editor) / admin | |
+| POST | `/api/tasks/:id/complete`, `/reopen` | same | Audited |
+
+### Analytics
+
+| Method | Endpoint | Role | Notes |
+|---|---|---|---|
+| GET | `/api/analytics/overview` | any | Funnel, conversion, by-source, ageing — scoped to visible leads |
+| GET | `/api/analytics/team` | admin | Per-person leads/won/lost/win rate/overdue |
+
+The same endpoints are documented interactively at `/api-docs`; a test fails if the docs
+and the mounted routes disagree.
+
 ## Database schema
 
 ```
@@ -398,7 +493,9 @@ User
 └─ role: 'admin' | 'sales'
 
 Lead
-├─ name, email, status: New|Contacted|Qualified|Lost, source: Website|Instagram|Referral
+├─ name, email, source: Website|Instagram|Referral
+├─ status   (a Stage.key; defaults to the first open stage)
+├─ stageEnteredAt  (restarts only when status changes; drives ageing)
 ├─ notes (optional, max 500 chars)
 ├─ createdBy → User   (owner)
 ├─ assignedTo → User  (optional; grants view/edit; drives email notifications)
@@ -408,10 +505,20 @@ Lead
 
 Activity
 ├─ lead → Lead, actor → User
-├─ action: created|status_changed|assigned|updated|deleted|restored|note_added
+├─ action: created|status_changed|assigned|updated|deleted|restored|note_added|task_added|task_completed
 ├─ field, fromValue, toValue   (present on diff-based entries)
 ├─ message   (human-readable, e.g. 'Status changed from "New" to "Contacted"')
 └─ index: (lead, createdAt) — timeline queries are O(log n)
+
+Stage
+├─ key (unique, immutable), label (≤ 30), order, color (palette enum)
+└─ kind: open | won | lost
+
+Task   (follow-up)
+├─ lead → Lead, title (≤ 200), notes (≤ 500), dueAt
+├─ assignedTo → User, createdBy → User
+├─ completedAt, completedBy
+└─ indexes: (assignedTo, completedAt, dueAt), (lead, dueAt)
 ```
 
 ## Security notes
