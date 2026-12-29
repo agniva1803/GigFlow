@@ -24,7 +24,7 @@ Constraint from the brief: keep the stack (React/TS/Vite/Tailwind/Zustand/TanSta
 | **M2** | CRM pipeline: Kanban + drag-and-drop, configurable stages, follow-up tasks/reminders, lead ageing, funnel/conversion/team analytics, trash UI, accessible modals, mobile layout | Done, except the **assignee picker** (needs a `GET /api/users` endpoint that does not exist yet) — see "M2 notes" below |
 | **M3** | AI Copilot (Anthropic TS SDK, server-side key): 7 tools, permission-scoped, approval for writes, prompt-injection defence, bounded loop, timeouts, token/cost logging | Done against a **scripted fake model**; **never run against the real Anthropic API** — see "M3 notes" |
 | **M4** | Deterministic, explainable lead scoring (score card, dashboard "Top opportunities", API, two read-only Copilot tools) + AI eval harness | Done. The score is an **unvalidated heuristic**, and the evals have **never been run against a real model** — see "M4 notes" |
-| M5 | Playwright, tracing (Langfuse only if justified), docs, deployment | Not started |
+| **M5** | Committed Playwright suite in CI, tracing decision, deployment guide and smoke script | Done in the repo. The **CI job and the deployment guide have not run on GitHub/Render yet** — see "M5 notes" |
 
 ## M2 notes — decisions and known limits
 
@@ -69,6 +69,20 @@ Constraint from the brief: keep the stack (React/TS/Vite/Tailwind/Zustand/TanSta
   - Current state only: no stage history, so time in stage is measured from the last stage change. Reads are capped at 5,000 leads and the latest 50,000 activity rows.
   - No real model has run through the evals, so real tool-choice, grounding and injection pass rates are unknown. Grader patterns for claims like "I've sent it" are heuristics.
   - Warn-severity checks are reported but never fail a case.
+
+## M5 notes — decisions and known limits
+
+- **D26 No tracing service for now.** Langfuse or OpenTelemetry would send prompts, lead names, notes and model output to a third party; M3 deliberately stores none of that (only tokens, steps, tools, duration and outcome, in `AiUsage` and one `[ai]` log line). With no real API key and no real traffic there is also nothing to trace. Revisit when (a) a real key is in use and the aggregate log is not enough to debug a bad answer, and then (b) either self-host the tracer or redact lead text before it leaves the server.
+- **D27 Browser tests run the real stack with only the model replaced.** `e2e/` starts the production-built frontend and the real API against a throwaway MongoDB; only the model is a rule-based stand-in (`backend/src/e2e/scriptedModel.ts`), so no key or network is needed. The E2E server has the same kind of guard as the evals: `E2E_MONGODB_URI` only, local only, name must contain `e2e` or `test`, refuses `NODE_ENV=production`, and it **drops that database at start**.
+- **D28 Every test creates its own users and leads.** Tests never share data, so they run in parallel and a failure is not caused by another test's leftovers.
+- **D29 A check that cannot fail is removed, not kept.** The suite was mutation-checked by breaking the app on purpose (below). Two of my first phone-layout checks could not fail (one trusted `window.innerWidth`, which Chrome's mobile emulation widens to fit the overflow; the other trusted `scrollWidth`, which `overflow:hidden` hides); both were rewritten.
+- **Real bugs found by writing the browser tests:** (1) a wrong password reloaded the login page, so the "Invalid email or password" message vanished (the 401 handler treated a failed login as an expired session); (2) form labels were not linked to their inputs (screen readers and `getByLabel` could not find the fields). Both are fixed.
+- **Limits, stated plainly**
+  - Chromium only, and the Copilot's answers come from a stand-in, not a model.
+  - Mouse dragging is tested; real touch dragging and screen readers are not.
+  - The suite ran locally on FerretDB. The CI job (real MongoDB 7, a fresh browser install) has not run yet.
+  - `scripts/smoke.sh` was run against a local copy only, not against Render/Vercel.
+  - Nothing was deployed or verified on Render, Vercel or Atlas from here.
 
 ## Open questions (they change what gets built)
 
