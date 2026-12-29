@@ -27,6 +27,15 @@ interface KanbanBoardProps {
   leads: Lead[];
   stages: Stage[];
   isLoading: boolean;
+  /** True number of leads in each stage on the server (the board only loads a page of each). */
+  totals: Record<string, number>;
+  /** How many rows each stage's own query returned; lets the count follow a card that is mid-move. */
+  ownLoaded: Record<string, number>;
+  /** Highest number of cards a column can show; beyond this the table view pages through the rest. */
+  columnMax: number;
+  limitOf: (stageKey: string) => number;
+  onShowMore: (stageKey: string) => void;
+  isFetching?: boolean;
 }
 
 type LeadsCache = ApiResponse<Lead[]>;
@@ -105,9 +114,15 @@ const LeadCard = (props: Omit<CardViewProps, 'setNodeRef' | 'handleProps' | 'isD
   return <CardView {...props} setNodeRef={setNodeRef} isDragging={isDragging} handleProps={{ ...attributes, ...listeners }} />;
 };
 
-const Column = ({ stage, leads, stages, canMoveLead, onMove }: {
+const Column = ({ stage, leads, total, canShowMore, atCeiling, onShowMore, busy, stages, canMoveLead, onMove }: {
   stage: Stage;
   leads: Lead[];
+  /** True count for this stage (server total, adjusted for a card mid-move). */
+  total: number;
+  canShowMore: boolean;
+  atCeiling: boolean;
+  onShowMore: () => void;
+  busy: boolean;
   stages: Stage[];
   canMoveLead: (l: Lead) => boolean;
   onMove: (leadId: string, status: string) => void;
@@ -125,8 +140,13 @@ const Column = ({ stage, leads, stages, canMoveLead, onMove }: {
       <header className="flex items-center gap-2 px-1.5 py-1">
         <span className={`w-2.5 h-2.5 rounded-full ${style.dot}`} />
         <h3 className="text-sm font-semibold flex-1 truncate" style={{ color: 'var(--text-primary)', fontFamily: 'inherit' }}>{stage.label}</h3>
-        <span className="text-xs font-mono px-1.5 py-0.5 rounded-full" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-muted)' }}>
-          {leads.length}
+        <span
+          className="text-xs font-mono px-1.5 py-0.5 rounded-full"
+          style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-muted)' }}
+          data-testid={`count-${stage.key}`}
+          aria-label={`${total} lead${total === 1 ? '' : 's'} in ${stage.label}`}
+        >
+          {total}
         </span>
       </header>
       <div className="space-y-2 min-h-16">
@@ -135,7 +155,24 @@ const Column = ({ stage, leads, stages, canMoveLead, onMove }: {
         ))}
         {leads.length === 0 && (
           <p className="text-xs text-center py-6 rounded-xl border border-dashed" style={{ color: 'var(--text-muted)', borderColor: 'var(--border-strong)' }}>
-            Drop a lead here
+            {total === 0 ? 'No leads here. Drop one in, or use a card\'s stage menu.' : 'Loading…'}
+          </p>
+        )}
+        {canShowMore && (
+          <button
+            type="button"
+            onClick={onShowMore}
+            disabled={busy}
+            data-testid={`more-${stage.key}`}
+            className="w-full text-xs py-2 rounded-xl border font-medium hover:bg-white/60 dark:hover:bg-slate-800/60 disabled:opacity-60"
+            style={{ borderColor: 'var(--border-strong)', color: 'var(--text-secondary)' }}
+          >
+            {busy ? 'Loading…' : `Show more (${total - leads.length} not shown)`}
+          </button>
+        )}
+        {atCeiling && (
+          <p className="text-xs text-center py-1" style={{ color: 'var(--text-muted)' }} role="status">
+            Showing {leads.length} of {total}. Use the table view to see the rest.
           </p>
         )}
       </div>
@@ -143,7 +180,7 @@ const Column = ({ stage, leads, stages, canMoveLead, onMove }: {
   );
 };
 
-export const KanbanBoard = ({ leads, stages, isLoading }: KanbanBoardProps) => {
+export const KanbanBoard = ({ leads, stages, isLoading, totals, ownLoaded, columnMax, limitOf, onShowMore, isFetching }: KanbanBoardProps) => {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -216,16 +253,27 @@ export const KanbanBoard = ({ leads, stages, isLoading }: KanbanBoardProps) => {
       onDragCancel={() => setActiveId(null)}
     >
       <div className="flex gap-3 overflow-x-auto pb-3 -mx-1 px-1 items-start" data-testid="kanban-board">
-        {stages.map((stage) => (
-          <Column
-            key={stage.key}
-            stage={stage}
-            stages={stages}
-            leads={leads.filter((l) => l.status === stage.key)}
-            canMoveLead={(l) => canEditLead(user, l)}
-            onMove={onMove}
-          />
-        ))}
+        {stages.map((stage) => {
+          const cards = leads.filter((l) => l.status === stage.key);
+          // The server total, adjusted by cards that moved in or out since the last fetch (optimistic moves).
+          const total = Math.max(cards.length, (totals[stage.key] ?? 0) + (cards.length - (ownLoaded[stage.key] ?? 0)));
+          const ceiling = limitOf(stage.key) >= columnMax;
+          return (
+            <Column
+              key={stage.key}
+              stage={stage}
+              stages={stages}
+              leads={cards}
+              total={total}
+              canShowMore={cards.length < total && !ceiling}
+              atCeiling={cards.length < total && ceiling}
+              onShowMore={() => onShowMore(stage.key)}
+              busy={!!isFetching}
+              canMoveLead={(l) => canEditLead(user, l)}
+              onMove={onMove}
+            />
+          );
+        })}
       </div>
       {orphans.length > 0 && (
         <p className="text-xs mt-2" style={{ color: 'var(--text-muted)' }}>

@@ -210,8 +210,21 @@ readable timeline entries instead of one vague "lead updated" line. No-op update
 - The **Board** view (default) uses `@dnd-kit`: mouse, touch (press-and-hold, so swiping
   still scrolls) and keyboard drag, plus a "move to stage" dropdown on every card for
   phones and screen readers. A move updates optimistically and rolls back if the server refuses.
+- **Large pipelines.** Each column loads its own cards (25 at first, "Show more" adds 25, up to 100 per
+  column) and shows the stage's **true total** from the server, not just how many are on screen. Past 100
+  in one column the board says so and points to the table view, which pages through everything; search and
+  the source filter narrow every column, so an old lead is always reachable. Cards in a column are ordered
+  by the sort you pick (newest or oldest first); there is no manual ordering within a column.
+- If leads cannot be loaded the page shows an error with **Try again**, never an empty board. The dashboard
+  does the same, so an outage is not mistaken for zeros.
 - Each lead records when it entered its current stage (`stageEnteredAt`), shown on the
   card ("3d") and on the lead page. Leads that predate this fall back to their creation date.
+
+### Dashboard: what each number means
+Every number is tagged **Right now** (the pipeline as it is today: total leads, in progress, funnel,
+ageing) or **All time** (results over every won and lost lead regardless of when it closed: won, win rate,
+performance by source). There is no date-range filter and no cohort conversion yet, and the dashboard says
+so instead of implying one. Win rate is a record of past results, not a forecast.
 
 ### Follow-up tasks and reminders
 - A follow-up has a title, due date-time, optional notes and an assignee. Sales users can
