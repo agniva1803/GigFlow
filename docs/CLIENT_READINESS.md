@@ -84,7 +84,7 @@ reminders or password reset, or anything promising AI predictions (the score is 
 3. **60-second video** (login, board drag, lead score breakdown, follow-ups, Copilot approval).
 4. **Three screenshots**: dashboard with "Right now / All time" tags; board with column totals; score breakdown.
 5. **What I built vs what I inherited**: a short honest table (the checklist above).
-6. **Engineering proof**: 518 backend + 51 browser tests, security headers, accessibility scan, mutation checks.
+6. **Engineering proof**: 548 backend + 67 browser tests, security headers, accessibility scan, mutation checks.
 7. **Limits**: the list above. Clients trust a freelancer who states them first.
 8. **Services you can offer**: customise stages and fields, add email reminders, invite-only sign-up, cookie sessions,
    CSV migration, deployment on the client's own accounts.
