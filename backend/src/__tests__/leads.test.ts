@@ -71,7 +71,7 @@ describe('Leads API', () => {
       expect(adminView.body.data).toHaveLength(2);
     });
 
-    it('a sales rep gets 403 when updating a lead they do not own', async () => {
+    it('a sales rep gets 404 when updating a lead they cannot see (not 403: existence is not revealed)', async () => {
       const owner = await registerAndLogin({ email: 'owner@example.com', role: 'sales' });
       const intruder = await registerAndLogin({ email: 'intruder@example.com', role: 'sales' });
 
@@ -83,10 +83,10 @@ describe('Leads API', () => {
         .set('Authorization', `Bearer ${intruder.token}`)
         .send({ status: 'Lost' });
 
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404);
     });
 
-    it('a sales rep gets 403 when deleting a lead they do not own', async () => {
+    it('a sales rep gets 404 when deleting a lead they cannot see', async () => {
       const owner = await registerAndLogin({ email: 'owner2@example.com', role: 'sales' });
       const intruder = await registerAndLogin({ email: 'intruder2@example.com', role: 'sales' });
 
@@ -97,7 +97,7 @@ describe('Leads API', () => {
         .delete(`/api/leads/${leadId}`)
         .set('Authorization', `Bearer ${intruder.token}`);
 
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404);
     });
 
     it('rejects all lead routes without a valid token', async () => {

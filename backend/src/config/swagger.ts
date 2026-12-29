@@ -198,13 +198,13 @@ const definition = {
         tags: ['Leads'],
         summary: 'Get a single lead by ID',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
-        responses: { '200': { description: 'Lead found' }, '404': { description: 'Lead not found' } },
+        responses: { '200': { description: 'Lead found' }, '404': { description: 'Lead not found, or not one you may see (the two look identical)' } },
       },
       put: {
         tags: ['Leads'],
         summary: 'Update a lead (status, assignment, notes, etc.)',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
-        responses: { '200': { description: 'Lead updated' }, '403': { description: 'Access denied' } },
+        responses: { '200': { description: 'Lead updated' }, '403': { description: 'You can see this lead but may not change it' }, '404': { description: 'Lead not found, or not one you may see' } },
       },
       delete: {
         tags: ['Leads'],
@@ -213,7 +213,8 @@ const definition = {
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
         responses: {
           '200': { description: 'Lead moved to trash' },
-          '403': { description: 'Access denied' },
+          '403': { description: 'You can see this lead but may not delete it' },
+          '404': { description: 'Lead not found, or not one you may see' },
           '409': { description: 'Already in trash' },
         },
       },
@@ -369,7 +370,7 @@ const definition = {
         description:
           'Deterministic (no AI): base 40 plus five factors (stage, recent activity, time in stage, follow-up, source track record), clamped to 0-100. Every factor carries its points and a reason, and rawScore = base + sum(points). Won/lost leads return applicable=false. It is a prioritisation heuristic, not a probability of winning.',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
-        responses: { '200': { description: 'score, band, factors, nextAction, disclaimer' }, '403': { description: 'Access denied' }, '404': { description: 'Lead not found or in the trash' } },
+        responses: { '200': { description: 'score, band, factors, nextAction, disclaimer' }, '404': { description: 'Lead not found, not one you may see, or in the trash' } },
       },
     },
     '/analytics/priorities': {
@@ -388,7 +389,8 @@ const definition = {
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
         responses: {
           '200': { description: 'Lead restored' },
-          '403': { description: 'Access denied' },
+          '403': { description: 'You can see this lead but may not restore it' },
+          '404': { description: 'Lead not found, or not one you may see' },
           '409': { description: 'Lead is not in the trash' },
         },
       },

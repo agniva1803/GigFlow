@@ -11,7 +11,7 @@ const prioritiesQuery = z.strictObject({ limit: z.coerce.number().int().min(1).m
 export const leadScore = asyncHandler<AuthRequest>(async (req, res: Response) => {
   if (!req.user) throw new AppError(401, 'Authentication required');
   const id = req.params['id'] as string;
-  await loadVisibleLead(id, req.user); // 404/403 exactly like the other lead routes
+  await loadVisibleLead(id, req.user); // 404 for anything the caller cannot see, like the other lead routes
   const scored = await scoreOne(req.user, id);
   if (!scored) throw new AppError(404, 'Lead not found'); // e.g. in the trash
   sendSuccess(res, scored);

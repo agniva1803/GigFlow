@@ -77,6 +77,7 @@ Constraint from the brief: keep the stack (React/TS/Vite/Tailwind/Zustand/TanSta
 - **D28 Every test creates its own users and leads.** Tests never share data, so they run in parallel and a failure is not caused by another test's leftovers.
 - **D29 A check that cannot fail is removed, not kept.** The suite was mutation-checked by breaking the app on purpose (below). Two of my first phone-layout checks could not fail (one trusted `window.innerWidth`, which Chrome's mobile emulation widens to fit the overflow; the other trusted `scrollWidth`, which `overflow:hidden` hides); both were rewritten.
 - **Real bugs found by writing the browser tests:** (1) a wrong password reloaded the login page, so the "Invalid email or password" message vanished (the 401 handler treated a failed login as an expired session); (2) form labels were not linked to their inputs (screen readers and `getByLabel` could not find the fields). Both are fixed.
+- **D30 A lead you cannot see is a 404 everywhere.** REST used to answer 403 for someone else's live lead (404 only for a trashed one), which confirmed that the id exists while the Copilot's tools did not. One rule now: not visible means 404 with the same message as a missing lead; 403 only when you can see the lead but may not change it.
 - **Limits, stated plainly**
   - Chromium only, and the Copilot's answers come from a stand-in, not a model.
   - Mouse dragging is tested; real touch dragging and screen readers are not.

@@ -25,15 +25,14 @@ const POPULATE_USERS = [
   { path: 'assignedTo', select: 'name email' },
 ];
 
-/** Loads a lead the actor is allowed to see, or throws 404/403. */
+/**
+ * Loads a lead the actor is allowed to see. A lead the actor cannot see is a 404, exactly like one that does not
+ * exist (and like a trashed lead to a stranger), so the API never confirms that someone else's lead exists.
+ * 403 is only for a lead the actor CAN see but may not change (see canEdit / canDelete / canRestore below).
+ */
 const loadViewableLead = async (id: string, actor: Actor): Promise<InstanceType<typeof Lead>> => {
   const lead = await Lead.findById(id);
-  if (!lead) throw new AppError(404, 'Lead not found');
-  if (!leadAccess.canView(actor, lead)) {
-    // A trashed lead is "not found" to anyone who cannot see the trash;
-    // do not confirm it ever existed.
-    throw lead.deletedAt ? new AppError(404, 'Lead not found') : new AppError(403, 'Access denied');
-  }
+  if (!lead || !leadAccess.canView(actor, lead)) throw new AppError(404, 'Lead not found');
   return lead;
 };
 

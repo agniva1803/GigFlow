@@ -7,15 +7,17 @@ test.describe('data isolation between reps', () => {
     const bob = await newRep(request, 'Bob');
     const lead = await createLead(request, alice.token, { name: 'Alice Private Deal' });
 
-    // API: refused, and the response carries nothing about the lead. (The REST routes answer 403 for an
-    // existing lead you cannot see; only the Copilot's tools make it indistinguishable from a missing one.)
+    // API: a lead you cannot see answers exactly like one that does not exist (404, same message), never 403.
     const asBob = await getLead(request, bob.token, lead._id);
-    expect(asBob.status).toBe(403);
+    const missing = await getLead(request, bob.token, '64b7f0f0f0f0f0f0f0f0f0f0');
+    expect(asBob.status).toBe(404);
+    expect(asBob.body.message).toBe(missing.body.message);
     expect(JSON.stringify(asBob.body)).not.toContain('Alice Private Deal');
 
     // UI
     await signIn(page, bob);
     await page.goto(`/leads/${lead._id}`);
+    await expect(page.getByText('Lead not found.')).toBeVisible();
     await expect(page.getByText('Alice Private Deal')).toHaveCount(0);
     await page.goto('/leads');
     await expect(page.getByTestId('kanban-board')).toBeVisible();

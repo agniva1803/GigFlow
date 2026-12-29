@@ -110,7 +110,7 @@ describe('GET /api/leads/:id/score', () => {
     const owner = await makeUser('sales');
     const stranger = await makeUser('sales');
     const id = idOf(await postLead(owner));
-    expect((await score(stranger, id)).status).toBe(403);
+    expect((await score(stranger, id)).status).toBe(404);
     expect((await request(app).get(`/api/leads/${id}/score`)).status).toBe(401);
     expect((await request(app).get('/api/leads/not-an-id/score').set(auth(owner))).status).toBe(400);
     expect((await score(owner, '64b7f0f0f0f0f0f0f0f0f0f0')).status).toBe(404);

@@ -255,7 +255,10 @@ newest lead"). Details, safety model and limits are in [AI Copilot](#ai-copilot)
   disappears from lists, search, stats and exports, but the lead and its audit trail
   stay in the database. `POST /api/leads/:id/restore` brings it back and is audited.
 - Only an admin or the lead's creator can delete or restore. To everyone else a trashed
-  lead is a 404 — its existence is not revealed. `GET /api/leads/trash` lists what you may
+  lead is a 404 — its existence is not revealed.
+- **A lead you cannot see is always a 404**, on every lead, follow-up and score route, with the same message as a
+  lead that does not exist. 403 is used only when you *can* see a lead but may not change it (for example an
+  assignee trying to delete it). `GET /api/leads/trash` lists what you may
   restore. In the UI, deleting shows an **Undo** toast.
 - A trashed lead cannot be edited until restored (409).
 
